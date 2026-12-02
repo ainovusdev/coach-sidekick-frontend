@@ -63,8 +63,15 @@ export function SessionCard({
     return 'Meeting'
   })()
 
+  // A scheduled session's start is only the moment its row was created
+  // (often weeks before the meeting), so show the planned time instead.
+  const displayDate =
+    session.status === 'scheduled' && session.scheduled_for
+      ? session.scheduled_for
+      : session.created_at
+
   // Format date for display (e.g., "Dec 22, 2025")
-  const formattedDate = formatDate(session.created_at, 'MMM d, yyyy')
+  const formattedDate = formatDate(displayDate, 'MMM d, yyyy')
 
   // Generate default title: Platform - Date
   const defaultTitle = `${platformName} - ${formattedDate}`
@@ -302,10 +309,10 @@ export function SessionCard({
         <div className="flex items-center justify-between pt-3 border-t border-line ">
           <div className="flex flex-col">
             <span className="text-xs text-ink-2 font-medium">
-              {formatDate(session.created_at, 'EEEE, MMM d, yyyy')}
+              {formatDate(displayDate, 'EEEE, MMM d, yyyy')}
             </span>
             <span className="text-xs text-ink-4 ">
-              {formatRelativeTime(session.created_at)}
+              {formatRelativeTime(displayDate)}
             </span>
           </div>
           <div className="flex items-center gap-1">

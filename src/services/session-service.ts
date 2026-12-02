@@ -49,6 +49,9 @@ interface BackendSession {
   session_type?: string
   started_at: string
   ended_at?: string
+  // The planned time of a scheduled session. Its started_at is only the
+  // row's insert time, so the planned date has to come from here.
+  scheduled_for?: string | null
   duration_seconds?: number
   summary?: string
   coach_notes?: string | null
@@ -79,6 +82,7 @@ function transformSession(backendSession: BackendSession): CoachingSession & {
   started_at?: string
   session_type?: string
   coach_notes?: string | null
+  scheduled_for?: string | null
 } {
   return {
     id: backendSession.id,
@@ -106,6 +110,7 @@ function transformSession(backendSession: BackendSession): CoachingSession & {
     started_at: backendSession.started_at,
     session_type: backendSession.session_type,
     coach_notes: backendSession.coach_notes,
+    scheduled_for: backendSession.scheduled_for ?? null,
   }
 }
 

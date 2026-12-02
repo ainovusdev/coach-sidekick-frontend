@@ -12,6 +12,12 @@ import type { ThrillFormStatusView } from '@/types/questionnaire'
 interface ThrillFormResponsesProps {
   sessionId: string
   clientId?: string
+  /**
+   * Offer a first send when none went out. The automatic send only follows a
+   * recorded meeting, so uploaded (e.g. in-person) sessions never get one.
+   * The caller decides: a held 1:1 session, viewed by its coach.
+   */
+  canSend?: boolean
 }
 
 function formatAnswer(questionText: string, answer: string) {
@@ -40,6 +46,7 @@ function isShortAnswer(answer: string) {
 export function ThrillFormResponses({
   sessionId,
   clientId,
+  canSend = false,
 }: ThrillFormResponsesProps) {
   const { data, isLoading } = useThrillForm(sessionId, clientId)
 
@@ -63,8 +70,59 @@ export function ThrillFormResponses({
     )
   }
 
+  if (data.status === 'not_sent') {
+    return canSend && clientId ? (
+      <SendThrillFormCard sessionId={sessionId} clientId={clientId} />
+    ) : null
+  }
+
   return (
     <ThrillFormCard sessionId={sessionId} clientId={clientId} data={data} />
+  )
+}
+
+function SendThrillFormCard({
+  sessionId,
+  clientId,
+}: {
+  sessionId: string
+  clientId: string
+}) {
+  const sendThrillForm = useSendThrillForm()
+
+  return (
+    <Card
+      className="border-app-border shadow-sm"
+      data-testid="thrill-form-send-card"
+    >
+      <CardHeader className="pb-3">
+        <div className="flex items-center gap-2">
+          <Sparkles className="h-4 w-4 text-app-secondary" />
+          <h3 className="text-sm font-semibold text-app-primary">
+            Thrill Form
+          </h3>
+        </div>
+      </CardHeader>
+      <CardContent className="pt-0">
+        <p className="text-sm text-app-secondary leading-relaxed">
+          No Thrill Form has been sent for this session yet.
+        </p>
+        <Button
+          variant="outline"
+          size="sm"
+          className="mt-3"
+          disabled={sendThrillForm.isPending}
+          onClick={() => sendThrillForm.mutate({ sessionId, clientId })}
+        >
+          {sendThrillForm.isPending ? (
+            <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+          ) : (
+            <Send className="h-3.5 w-3.5 mr-1.5" />
+          )}
+          Send Thrill Form
+        </Button>
+      </CardContent>
+    </Card>
   )
 }
 
