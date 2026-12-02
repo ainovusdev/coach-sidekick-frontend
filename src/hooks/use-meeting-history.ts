@@ -24,6 +24,8 @@ interface MeetingSession {
   started_at?: string | null
   session_type?: string | null
   coach_notes?: string | null
+  // Planned time of a scheduled session (see session-card's displayDate).
+  scheduled_for?: string | null
   metadata: any
   meeting_summaries: MeetingSummary | null
   summary?: string | null
@@ -98,6 +100,7 @@ export function useMeetingHistory(
         started_at: session.started_at ?? null,
         session_type: session.session_type ?? null,
         coach_notes: session.coach_notes ?? null,
+        scheduled_for: session.scheduled_for ?? null,
         metadata: {
           ...(session.client_id && { client_id: session.client_id }),
           ...(session.coach_id && { coach_id: session.coach_id }),

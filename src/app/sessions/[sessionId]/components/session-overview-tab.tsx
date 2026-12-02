@@ -136,7 +136,11 @@ export function SessionOverviewTab({
 
       {/* Thrill Form (post-session reflection) Responses */}
       {THRILL_FORM_ENABLED && (
-        <ThrillFormResponses sessionId={sessionId} clientId={clientId} />
+        <ThrillFormResponses
+          sessionId={sessionId}
+          clientId={clientId}
+          canSend={isCompleted && !isViewer && !isGroupSession}
+        />
       )}
       <CoachReflectionCard sessionId={sessionId} onlyIfSent={!isCoaching} />
 
