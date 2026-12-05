@@ -12,6 +12,9 @@ interface DashboardStats {
   active_goals: number
   current_streak_days: number
   next_session: string | null
+  next_session_id?: string | null
+  next_session_meeting_url?: string | null
+  next_session_in_progress?: boolean
   unread_notifications: number
 }
 
