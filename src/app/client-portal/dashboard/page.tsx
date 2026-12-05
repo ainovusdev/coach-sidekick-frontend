@@ -25,7 +25,6 @@ import { TargetService } from '@/services/target-service'
 import { SprintService } from '@/services/sprint-service'
 import { useGoals } from '@/hooks/queries/use-goals'
 import { useSprints } from '@/hooks/queries/use-sprints'
-import { useClientPreSession } from '@/hooks/queries/use-questionnaire'
 import { useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '@/lib/query-client'
 import { toast } from 'sonner'
@@ -77,6 +76,10 @@ interface DashboardData {
     active_goals: number
     current_streak_days: number
     next_session: string | null
+    // The hero's session: its date and Join link come from this one row.
+    next_session_id?: string | null
+    next_session_meeting_url?: string | null
+    next_session_in_progress?: boolean
     unread_notifications: number
     sessions_this_month?: number
     completion_rate?: number
@@ -125,10 +128,6 @@ export default function ClientDashboard() {
   const { data: sprints = [] } = useSprints(
     clientId ? { client_id: clientId, status: 'active' } : undefined,
   )
-
-  // Next-session prep — also supplies the meeting link for the Join button.
-  const { data: preSession } = useClientPreSession()
-  const nextSessionMeetingUrl = preSession?.session?.meeting_url || null
 
   useEffect(() => {
     fetchDashboardData()
@@ -344,6 +343,11 @@ export default function ClientDashboard() {
   const firstName = dashboardData.client_info?.name?.split(' ')[0] || 'there'
   const pendingTasks = dashboardData.stats?.pending_tasks ?? 0
   const nextSession = dashboardData.stats?.next_session
+  // Same row as the date above, so the button can't open a different session's
+  // meeting (it used to come from the prep query and could point at next week's).
+  const nextSessionMeetingUrl =
+    dashboardData.stats?.next_session_meeting_url || null
+  const nextSessionInProgress = !!dashboardData.stats?.next_session_in_progress
   const todayLabel = formatDate(new Date().toISOString(), 'EEEE, MMMM d')
 
   return (
@@ -383,7 +387,7 @@ export default function ClientDashboard() {
             <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
               <div className="min-w-0">
                 <span className="text-[11px] font-medium uppercase tracking-[0.04em] text-ink-3">
-                  Next session
+                  {nextSessionInProgress ? 'Happening now' : 'Next session'}
                 </span>
                 <h2 className="text-[24px] font-semibold tracking-tight m-0 mt-2 text-ink">
                   {formatDate(nextSession, 'EEEE, MMMM d · h:mm a')}
@@ -409,7 +413,7 @@ export default function ClientDashboard() {
                     className="bg-ink text-ink-on-dark hover:bg-ink-2 h-9 px-3.5 text-[13px] font-medium"
                   >
                     <Video className="h-3.5 w-3.5" />
-                    Join when ready
+                    {nextSessionInProgress ? 'Join now' : 'Join when ready'}
                   </Button>
                 </div>
               )}
