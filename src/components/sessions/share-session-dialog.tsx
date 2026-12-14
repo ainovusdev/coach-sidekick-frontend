@@ -156,6 +156,9 @@ export function ShareSessionDialog({
                 <Loader2 className="absolute right-2 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-ink-4" />
               )}
             </div>
+            <p className="mt-1.5 text-xs text-ink-3">
+              Each coach you add gets an email with a link to review.
+            </p>
 
             {search.trim() && visibleResults.length > 0 && (
               <div className="mt-2 max-h-48 overflow-y-auto rounded-md border border-line">
@@ -261,7 +264,7 @@ export function ShareSessionDialog({
               </p>
               <p className="text-xs text-ink-3">
                 Anyone in your team with a coach role will be able to view and
-                comment.
+                comment. No email is sent.
               </p>
             </div>
             <Switch
