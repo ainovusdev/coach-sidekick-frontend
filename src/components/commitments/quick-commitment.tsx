@@ -23,6 +23,21 @@ import {
 } from './commitment-panel'
 import { CommitmentDetailPanel } from './commitment-detail-panel'
 
+// The list endpoint's order: due date ascending with undated rows last, then
+// newest first. Re-applied after merging the two open lists so the Active tab
+// reads as one list by due date. Rows carry no status label there, so listing
+// In Progress first looks like the dates jump for no reason.
+function sortLikeBackend(commitments: Commitment[]): Commitment[] {
+  return [...commitments].sort((a, b) => {
+    if (a.target_date !== b.target_date) {
+      if (!a.target_date) return 1
+      if (!b.target_date) return -1
+      return a.target_date < b.target_date ? -1 : 1
+    }
+    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+  })
+}
+
 interface QuickCommitmentProps {
   sessionId: string
   clientId: string
@@ -172,10 +187,11 @@ export function QuickCommitment({ sessionId, clientId }: QuickCommitmentProps) {
   })
 
   const allActiveCommitments = useMemo<Commitment[]>(
-    () => [
-      ...(inProgressData?.commitments ?? []),
-      ...(activeData?.commitments ?? []),
-    ],
+    () =>
+      sortLikeBackend([
+        ...(inProgressData?.commitments ?? []),
+        ...(activeData?.commitments ?? []),
+      ]),
     [activeData, inProgressData],
   )
   const loadingActive = loadingActiveList || loadingInProgress
