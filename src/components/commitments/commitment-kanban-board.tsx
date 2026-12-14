@@ -15,6 +15,8 @@ interface CommitmentKanbanBoardProps {
   onCommitmentClick?: (commitment: Commitment) => void
   onEdit?: (commitment: Commitment) => void
   onDelete?: (commitment: Commitment) => void
+  /** Replaces the default fixed height, e.g. `h-full` inside a sized frame. */
+  className?: string
 }
 
 interface KanbanColumnProps {
@@ -126,6 +128,7 @@ export function CommitmentKanbanBoard({
   onCommitmentClick,
   onEdit,
   onDelete,
+  className,
 }: CommitmentKanbanBoardProps) {
   const todoCommitments = commitments.filter(
     c => c.status === 'active' || c.status === 'draft',
@@ -138,7 +141,12 @@ export function CommitmentKanbanBoard({
   const doneCommitments = commitments.filter(c => c.status === 'completed')
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 h-[600px] max-h-[70vh]">
+    <div
+      className={cn(
+        'grid grid-cols-1 md:grid-cols-3 gap-4',
+        className ?? 'h-[600px] max-h-[70vh]',
+      )}
+    >
       <KanbanColumn
         title="To Do"
         icon={<Circle className="h-4 w-4" />}

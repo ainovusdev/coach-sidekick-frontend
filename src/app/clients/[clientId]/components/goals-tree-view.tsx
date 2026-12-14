@@ -86,6 +86,16 @@ interface GoalsTreeViewProps {
   openNode?: { type: 'goal' | 'outcome' | 'sprint'; id: string } | null
   /** Deep link: the comment to scroll to and ring inside that panel. */
   highlightCommentId?: string | null
+  /**
+   * `page` (default) sizes the board against the viewport, for a page tab.
+   * `fill` takes the height of its container (the live meeting overlay) and
+   * leaves the title to the host.
+   */
+  layout?: 'page' | 'fill'
+  /** Poll the board while it is on screen; off by default. */
+  refetchIntervalMs?: number | false
+  /** A vision / outcome / sprint drawer opened or closed. */
+  onDetailOpenChange?: (open: boolean) => void
 }
 
 interface TreeNodeProps {
@@ -302,7 +312,11 @@ export function GoalsTreeView({
   onCompleteSprint,
   openNode,
   highlightCommentId,
+  layout = 'page',
+  refetchIntervalMs = false,
+  onDetailOpenChange,
 }: GoalsTreeViewProps) {
+  const fill = layout === 'fill'
   const queryClient = useQueryClient()
   const { user } = useAuth()
   const clientFirstName = clientName?.split(' ')[0] || 'Client'
@@ -336,17 +350,21 @@ export function GoalsTreeView({
   const { fireConfetti } = useConfetti()
 
   // Fetch all data
-  const { data: goals = [], isLoading: goalsLoading } = useGoals(clientId)
-  const { data: clientTargets = [], isLoading: targetsLoading } = useTargets({
-    client_id: clientId,
-  })
-  const { data: allSprints = [], isLoading: sprintsLoading } = useSprints({
-    client_id: clientId,
-  })
+  const polling = { refetchInterval: refetchIntervalMs }
+  const { data: goals = [], isLoading: goalsLoading } = useGoals(
+    clientId,
+    polling,
+  )
+  const { data: clientTargets = [], isLoading: targetsLoading } = useTargets(
+    { client_id: clientId },
+    polling,
+  )
+  const { data: allSprints = [], isLoading: sprintsLoading } = useSprints(
+    { client_id: clientId },
+    polling,
+  )
   const { data: commitmentsData, isLoading: commitmentsLoading } =
-    useCommitments({
-      client_id: clientId,
-    })
+    useCommitments({ client_id: clientId }, polling)
 
   const allCommitments = commitmentsData?.commitments || []
   const isLoading =
@@ -587,6 +605,12 @@ export function GoalsTreeView({
     }
   }
 
+  const detailOpen = detailNode !== null
+  useEffect(() => {
+    onDetailOpenChange?.(detailOpen)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detailOpen])
+
   if (isLoading) {
     return (
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -639,23 +663,35 @@ export function GoalsTreeView({
   }
 
   return (
-    <div className="space-y-3 h-full flex flex-col">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <h3 className="text-lg font-semibold text-ink ">
-          Vision & Progress (Tree View)
-        </h3>
-        <Button variant="outline" size="sm" onClick={onCreateNew}>
-          <Plus className="h-4 w-4 mr-2" />
-          New
-        </Button>
-      </div>
+    <div className={cn('h-full flex flex-col', fill ? 'min-h-0' : 'space-y-3')}>
+      {/* Header (a host that fills its own frame supplies the title) */}
+      {!fill && (
+        <div className="flex items-center justify-between">
+          <h3 className="text-lg font-semibold text-ink ">
+            Vision & Progress (Tree View)
+          </h3>
+          <Button variant="outline" size="sm" onClick={onCreateNew}>
+            <Plus className="h-4 w-4 mr-2" />
+            New
+          </Button>
+        </div>
+      )}
 
       {/* Split Panel Layout */}
       <div
         className={cn(
-          'grid grid-cols-1 gap-4 flex-1 min-h-0',
-          sidebarCollapsed ? 'lg:grid-cols-1' : 'lg:grid-cols-3',
+          'grid gap-4 flex-1 min-h-0',
+          fill
+            ? cn(
+                'grid-rows-[minmax(0,1fr)]',
+                sidebarCollapsed
+                  ? 'grid-cols-1'
+                  : 'grid-cols-[280px_minmax(0,1fr)]',
+              )
+            : cn(
+                'grid-cols-1',
+                sidebarCollapsed ? 'lg:grid-cols-1' : 'lg:grid-cols-3',
+              ),
         )}
       >
         {/* Left Panel: Goals & Sprints */}
@@ -666,7 +702,7 @@ export function GoalsTreeView({
           )}
         >
           <CardContent className="p-0 flex-1 min-h-0">
-            <ScrollArea className="h-[calc(100vh-220px)]">
+            <ScrollArea className={fill ? 'h-full' : 'h-[calc(100vh-220px)]'}>
               <div className="p-3 space-y-6">
                 {/* Vision Section */}
                 <div className="pb-4 border-b border-line ">
@@ -977,9 +1013,17 @@ export function GoalsTreeView({
 
         {/* Right Panel: Commitments Kanban */}
         <div
-          className={cn('flex flex-col', !sidebarCollapsed && 'lg:col-span-2')}
+          className={cn(
+            'flex flex-col',
+            fill ? 'min-h-0' : !sidebarCollapsed && 'lg:col-span-2',
+          )}
         >
-          <Card className="border-line flex flex-col h-[calc(100vh-220px)]">
+          <Card
+            className={cn(
+              'border-line flex flex-col',
+              fill ? 'flex-1 min-h-0' : 'h-[calc(100vh-220px)]',
+            )}
+          >
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -1213,6 +1257,16 @@ export function GoalsTreeView({
                       </div>
                     </PopoverContent>
                   </Popover>
+                  {fill && (
+                    <Button
+                      size="sm"
+                      className="h-8 text-xs gap-1.5 ml-1"
+                      onClick={onCreateNew}
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      New
+                    </Button>
+                  )}
                 </div>
               </div>
               {/* Assignee Filter Buttons */}
@@ -1267,6 +1321,7 @@ export function GoalsTreeView({
                   <CommitmentKanbanBoard
                     commitments={filteredCommitments}
                     targets={clientTargets}
+                    className={fill ? 'h-full' : undefined}
                     onDrop={handleClientPortalDrop}
                     onCommitmentClick={onCommitmentClick}
                   />
@@ -1275,6 +1330,7 @@ export function GoalsTreeView({
                     commitments={filteredCommitments}
                     clientId={clientId}
                     targets={clientTargets}
+                    className={fill ? 'h-full' : undefined}
                     onCommitmentClick={onCommitmentClick}
                     onCommitmentUpdate={handleCommitmentUpdate}
                   />

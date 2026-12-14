@@ -18,6 +18,15 @@ const BASE_STYLE =
   'comment on data quality, missing scores, or pipelines — just coach. If there ' +
   'is genuinely nothing on file yet, say so in one line.'
 
+/**
+ * The date baked into an insight prompt. Every surface that asks for the same
+ * insight must use this, so they compose the same string and share one cached
+ * answer for the day.
+ */
+export function insightDateISO(): string {
+  return new Date().toISOString().slice(0, 10)
+}
+
 interface NextSessionPrepArgs {
   clientName?: string | null
   clientId: string
@@ -29,12 +38,12 @@ interface NextSessionPrepArgs {
 // session), differing only in output shape.
 function prepSources(who: string): string {
   return [
-    `First identify our genuinely next session — the soonest scheduled session; if every scheduled session is in the past, use the most recent one.`,
+    `First identify the session to prepare for — a session of ours that is in progress right now, if there is one; otherwise our genuinely next session, the soonest scheduled one; if every scheduled session is in the past, use the most recent one.`,
     `Then pull, for ${who} only: their open (not-yet-completed) commitments;`,
     "their most recent post-session “Thrill Form” answers (questionnaire_responses, kind='post_session');",
-    "the pre-session questionnaire for that upcoming session (kind='pre_session');",
+    "the pre-session questionnaire for that session (kind='pre_session');",
     'and the recurring themes from our recent conversations.',
-    'Weight the most recent session and the upcoming one most heavily — only raise older commitments or themes if they are clearly still live.',
+    'Weight the most recent session and the one being prepared for most heavily — only raise older commitments or themes if they are clearly still live.',
   ].join(' ')
 }
 

@@ -4,6 +4,7 @@ import type {
   ScheduledSession,
   QuestionnaireValidation,
   QuestionnaireResponseView,
+  LatestQuestionnaireResponse,
   ThrillFormStatusView,
   CoachReflectionView,
   QuestionnaireTokenResponse,
@@ -72,6 +73,26 @@ export class QuestionnaireService {
     const qs = search.toString()
     return ApiClient.get(
       `${BACKEND_URL}/questionnaire/sessions/${sessionId}/responses${qs ? `?${qs}` : ''}`,
+    )
+  }
+
+  static async getLatestForClient(
+    clientId: string,
+    kind: 'pre_session' | 'post_session',
+    options: {
+      excludeSessionId?: string
+      withinHours?: number
+      completedOnly?: boolean
+    } = {},
+  ): Promise<LatestQuestionnaireResponse | null> {
+    const search = new URLSearchParams({ kind })
+    if (options.excludeSessionId)
+      search.set('exclude_session_id', options.excludeSessionId)
+    if (options.withinHours)
+      search.set('within_hours', String(options.withinHours))
+    if (options.completedOnly) search.set('completed_only', 'true')
+    return ApiClient.get(
+      `${BACKEND_URL}/questionnaire/clients/${clientId}/latest?${search}`,
     )
   }
 

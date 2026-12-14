@@ -11,7 +11,7 @@ import { GroupSessionBadge } from '@/components/group-session/group-session-badg
 import { TranscriptEntry } from '@/types/meeting'
 import { GroupSessionParticipant } from '@/types/group-session'
 import { GroupSessionService } from '@/services/group-session-service'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useCoachingWebSocket } from '@/hooks/use-coaching-websocket'
 import {
   FileText,
@@ -50,7 +50,10 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { MeetingResourcesPanel } from './meeting-resources-panel'
-import { PreSessionResponsesCompact } from '@/components/meeting/pre-session-responses-compact'
+import { BoardDataWarmup, LiveBoardOverlay } from './live-board-overlay'
+import { LivePrepOverlay } from './live-prep-overlay'
+import { PrepWarmup } from '@/components/meeting/prep/prep-brief-section'
+import type { MeetingOverlayName } from '../page'
 import { useResources } from '@/hooks/queries/use-resources'
 import { useShareResource } from '@/hooks/mutations/use-resource-mutations'
 import { useAuth } from '@/contexts/auth-context'
@@ -73,19 +76,29 @@ interface MeetingPanelsProps {
   botId: string
   sessionId?: string
   clientId?: string
+  clientName?: string
   isGroupSession?: boolean
   isMeetingEnded?: boolean
+  /** What is showing over this screen: the client's board, the prep, nothing. */
+  overlay?: MeetingOverlayName | null
+  onCloseOverlay?: () => void
+  /** The session finished processing while an overlay was open. */
+  sessionSaved?: boolean
 }
 
-type SidebarTab = 'transcript' | 'context' | 'resources' | 'questionnaire'
+type SidebarTab = 'transcript' | 'context' | 'resources'
 
 export default function MeetingPanels({
   transcript,
   botId,
   sessionId,
   clientId,
+  clientName,
   isGroupSession,
   isMeetingEnded,
+  overlay = null,
+  onCloseOverlay,
+  sessionSaved,
 }: MeetingPanelsProps) {
   const { hasRole } = useAuth()
   const isTrainee = hasRole('trainee')
@@ -193,14 +206,29 @@ export default function MeetingPanels({
     fetchContext()
   }, [botId, clientId])
 
+  // Suggestions that land while an overlay covers them: the overlay says so.
+  const overlayOpen = overlay !== null
+  const overlayOpenRef = useRef(overlayOpen)
+  overlayOpenRef.current = overlayOpen
+  const [suggestionsBehindOverlay, setSuggestionsBehindOverlay] =
+    useState(false)
+  useEffect(() => {
+    if (!overlayOpen) setSuggestionsBehindOverlay(false)
+  }, [overlayOpen])
+  const noteSuggestionsBehindOverlay = () => {
+    if (overlayOpenRef.current) setSuggestionsBehindOverlay(true)
+  }
+
   useCoachingWebSocket(botId, {
     onMessage: message => {
       if (message.type === 'suggestions_update') {
         if (message.data.full_context) {
           setFullContext(message.data.full_context)
         }
+        noteSuggestionsBehindOverlay()
       }
     },
+    onSuggestionsUpdate: noteSuggestionsBehindOverlay,
     onMeetingState: state => {
       if (state.patterns) {
         setPatterns(state.patterns)
@@ -208,8 +236,34 @@ export default function MeetingPanels({
     },
   })
 
+  // What both overlays share: whose view it is, and the two things the
+  // meeting may need to say while one of them is up.
+  const overlayChrome = {
+    onClose: () => onCloseOverlay?.(),
+    clientId: commitmentClientId,
+    clientName: isGroupSession ? selectedParticipant?.client_name : clientName,
+    participants: isGroupSession ? participants : undefined,
+    selectedParticipantId,
+    onSelectParticipant: setSelectedParticipantId,
+    hasNewSuggestions: !isTrainee && suggestionsBehindOverlay,
+    sessionSaved,
+  }
+
   return (
     <div className="h-full flex overflow-hidden">
+      {commitmentClientId && (
+        <>
+          <BoardDataWarmup clientId={commitmentClientId} />
+          <PrepWarmup clientId={commitmentClientId} />
+        </>
+      )}
+      <LiveBoardOverlay {...overlayChrome} open={overlay === 'board'} />
+      <LivePrepOverlay
+        {...overlayChrome}
+        open={overlay === 'prep'}
+        sessionId={sessionId}
+        isGroupSession={isGroupSession}
+      />
       {!isTrainee && (
         <>
           {/* AI Suggestions Toggle Button */}
@@ -543,18 +597,6 @@ export default function MeetingPanels({
                 <BookOpen className="h-3.5 w-3.5" />
                 Resources
               </button>
-              <button
-                onClick={() => setSidebarTab('questionnaire')}
-                className={cn(
-                  'flex-1 py-2.5 text-xs font-medium transition-colors border-b-2 flex items-center justify-center gap-1.5',
-                  sidebarTab === 'questionnaire'
-                    ? 'text-ink border-line '
-                    : 'text-ink-3 border-transparent hover:text-ink-2 ',
-                )}
-              >
-                <ClipboardList className="h-3.5 w-3.5" />
-                Q&A
-              </button>
             </div>
           </div>
 
@@ -565,11 +607,6 @@ export default function MeetingPanels({
                 transcript={recentTranscript}
                 mode="sidebar"
                 autoScroll={true}
-              />
-            ) : sidebarTab === 'questionnaire' ? (
-              <PreSessionResponsesCompact
-                sessionId={sessionId}
-                clientId={commitmentClientId || clientId}
               />
             ) : sidebarTab === 'resources' ? (
               <MeetingResourcesPanel

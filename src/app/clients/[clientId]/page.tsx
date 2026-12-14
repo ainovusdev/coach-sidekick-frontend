@@ -60,6 +60,7 @@ import { ClientResourcesTab } from './components/client-resources-tab'
 import { ClientUpcomingSessions } from './components/client-upcoming-sessions'
 import { AgentInsight } from '@/components/agent/agent-insight'
 import {
+  insightDateISO,
   nextSessionPrepPrompt,
   nextSessionPrepDeepPrompt,
 } from '@/lib/agent-insight-prompts'
@@ -156,7 +157,7 @@ export default function ClientDetailPage({
     const args = {
       clientName: client.name,
       clientId: client.id,
-      dateISO: new Date().toISOString().slice(0, 10),
+      dateISO: insightDateISO(),
     }
     return {
       prepPrompt: nextSessionPrepPrompt(args),

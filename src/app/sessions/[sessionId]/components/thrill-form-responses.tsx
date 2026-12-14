@@ -7,6 +7,10 @@ import { Button } from '@/components/ui/button'
 import { useThrillForm } from '@/hooks/queries/use-questionnaire'
 import { useSendThrillForm } from '@/hooks/mutations/use-questionnaire-mutations'
 import { format } from 'date-fns'
+import {
+  formatAnswer,
+  isShortAnswer,
+} from '@/components/meeting/prep/questionnaire-answers'
 import type { ThrillFormStatusView } from '@/types/questionnaire'
 
 interface ThrillFormResponsesProps {
@@ -18,29 +22,6 @@ interface ThrillFormResponsesProps {
    * The caller decides: a held 1:1 session, viewed by its coach.
    */
   canSend?: boolean
-}
-
-function formatAnswer(questionText: string, answer: string) {
-  // Scale questions originate as a single 1–10 number string. Show "8 / 10"
-  // so the rating is unmistakable in the coach view.
-  const trimmed = answer.trim()
-  if (/^([1-9]|10)$/.test(trimmed)) {
-    return `${trimmed} / 10`
-  }
-  // Yes / no — render as a small badge inline.
-  if (trimmed.toLowerCase() === 'yes' || trimmed.toLowerCase() === 'no') {
-    return trimmed.charAt(0).toUpperCase() + trimmed.slice(1).toLowerCase()
-  }
-  return answer
-}
-
-function isShortAnswer(answer: string) {
-  const trimmed = answer.trim()
-  return (
-    /^([1-9]|10)$/.test(trimmed) ||
-    trimmed.toLowerCase() === 'yes' ||
-    trimmed.toLowerCase() === 'no'
-  )
 }
 
 export function ThrillFormResponses({
@@ -242,7 +223,7 @@ function ThrillFormCard({
       <CardContent className="pt-0">
         <div className="space-y-4">
           {data.responses.map((qa, idx) => {
-            const formatted = formatAnswer(qa.question_text, qa.answer)
+            const formatted = formatAnswer(qa.answer)
             const compact = isShortAnswer(qa.answer)
             return (
               <div key={idx}>

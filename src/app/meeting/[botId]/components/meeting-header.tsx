@@ -8,7 +8,19 @@ import { BotStatus } from '@/components/meeting/bot-status'
 import { WebSocketStatus } from '@/components/meeting/websocket-status'
 import { ClientMeetingLink } from '@/components/meeting/client-meeting-link'
 import { Bot } from '@/types/meeting'
-import { ArrowLeft, ExternalLink, Moon, Sun } from 'lucide-react'
+import {
+  ArrowLeft,
+  ClipboardList,
+  ExternalLink,
+  LayoutDashboard,
+  Moon,
+  Sun,
+} from 'lucide-react'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
 import { GroupSessionBadge } from '@/components/group-session/group-session-badge'
 import { CallTypeChip } from '@/components/sessions/call-type-select'
 
@@ -22,6 +34,72 @@ interface MeetingHeaderProps {
   callType?: string | null
   onStopBot: () => void
   onNavigateBack: () => void
+  /** Bring up the client's board. Omitted when the session has no client. */
+  onOpenBoard?: () => void
+  /** Bring up the session prep. Omitted when the session has no client. */
+  onOpenPrep?: () => void
+  /** The client has answered the pre-session questions. */
+  prepHasAnswers?: boolean
+}
+
+/**
+ * A header button that brings an overlay up over the meeting screen.
+ * `onOpen` is omitted when the session has no client to show anything for.
+ */
+function OverlayButton({
+  label,
+  icon,
+  hint,
+  testId,
+  onOpen,
+  dot,
+  dotLabel,
+}: {
+  label: string
+  icon: React.ReactNode
+  hint: string
+  testId: string
+  onOpen?: () => void
+  dot?: boolean
+  dotLabel?: string
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        {/* A disabled button swallows hover; the span keeps the tooltip. */}
+        <span className="relative" tabIndex={onOpen ? undefined : 0}>
+          <Button
+            variant="outline"
+            size="sm"
+            // Keep focus where it is (the notes editor), so closing the
+            // overlay returns the coach to it.
+            onMouseDown={e => e.preventDefault()}
+            onClick={onOpen}
+            disabled={!onOpen}
+            data-testid={testId}
+          >
+            {icon}
+            {label}
+          </Button>
+          {dot && (
+            <span
+              data-testid={`${testId}-dot`}
+              role="status"
+              aria-label={dotLabel}
+              className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-surface-1 bg-ds-accent"
+            />
+          )}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent side="bottom">
+        {onOpen
+          ? dot && dotLabel
+            ? `${dotLabel} · ${hint}`
+            : hint
+          : 'No client is linked to this session'}
+      </TooltipContent>
+    </Tooltip>
+  )
 }
 
 export default function MeetingHeader({
@@ -34,12 +112,19 @@ export default function MeetingHeader({
   callType,
   onStopBot,
   onNavigateBack,
+  onOpenBoard,
+  onOpenPrep,
+  prepHasAnswers,
 }: MeetingHeaderProps) {
   const { theme, setTheme } = useTheme()
   const [mounted, setMounted] = useState(false)
+  const [shortcuts, setShortcuts] = useState({ board: 'Alt+B', prep: 'Alt+P' })
 
   useEffect(() => {
     setMounted(true)
+    if (/Mac|iPhone|iPad/.test(navigator.platform)) {
+      setShortcuts({ board: '⌥B', prep: '⌥P' })
+    }
   }, [])
 
   const toggleTheme = () => {
@@ -86,6 +171,29 @@ export default function MeetingHeader({
                   as the call ends, and only for coaching calls. */}
               {sessionId && (
                 <CallTypeChip sessionId={sessionId} callType={callType} />
+              )}
+
+              {/* The client's board and the session prep, over this screen */}
+              {sessionId && (
+                <>
+                  <div className="h-6 w-px bg-line " />
+                  <OverlayButton
+                    label="Prep"
+                    icon={<ClipboardList className="h-4 w-4 mr-2" />}
+                    hint={`Answers, prep and last Thrill Form · ${shortcuts.prep}`}
+                    testId="open-live-prep"
+                    onOpen={onOpenPrep}
+                    dot={prepHasAnswers}
+                    dotLabel="The client answered the pre-session questions"
+                  />
+                  <OverlayButton
+                    label="Board"
+                    icon={<LayoutDashboard className="h-4 w-4 mr-2" />}
+                    hint={`Client board · ${shortcuts.board}`}
+                    testId="open-live-board"
+                    onOpen={onOpenBoard}
+                  />
+                </>
               )}
 
               {/* Client Meeting Link - inline with actions */}
