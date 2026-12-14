@@ -541,7 +541,7 @@ export function CommitmentPanel({
 
   const sessionCount = sessionCommitments.length
   const activeCount = activeCommitments.filter(
-    c => c.status === 'active',
+    c => c.status === 'active' || c.status === 'in_progress',
   ).length
   const pastCount = pastGroups.reduce(
     (sum, g) => sum + (g.commitments?.length || 0),

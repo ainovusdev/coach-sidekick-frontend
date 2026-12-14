@@ -100,6 +100,18 @@ export interface QuestionAnswerPair {
   answer: string
 }
 
+/**
+ * A client's most recent response of one kind, whichever session it was for
+ * (`GET /questionnaire/clients/{id}/latest`).
+ */
+export interface LatestQuestionnaireResponse extends QuestionnaireResponseView {
+  session_id: string
+  /** When that session was held (or is scheduled for). */
+  session_date: string | null
+  is_group_session?: boolean
+  kind: 'pre_session' | 'post_session'
+}
+
 export type ThrillFormStatus = 'not_sent' | 'sent' | 'in_progress' | 'completed'
 
 export interface ThrillFormStatusView {

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useCallback, useMemo } from 'react'
 import { toast } from 'sonner'
 import {
   useCreateCommitment,
@@ -151,66 +151,44 @@ export function QuickCommitment({ sessionId, clientId }: QuickCommitmentProps) {
     status: 'active',
   })
 
-  // All active commitments
-  const [allActiveCommitments, setAllActiveCommitments] = useState<
-    Commitment[]
-  >([])
-  const [loadingActive, setLoadingActive] = useState(false)
+  // Every open commitment for this client, and the finished ones. Queries, not
+  // local state, so an edit made anywhere else on the screen (the board over
+  // the meeting, the detail panel) lands here through the shared cache.
+  const { data: activeData, isLoading: loadingActiveList } = useCommitments(
+    { client_id: clientId, status: 'active' },
+    { refetchInterval: 30000 },
+  )
+  const { data: inProgressData, isLoading: loadingInProgress } = useCommitments(
+    { client_id: clientId, status: 'in_progress' },
+    { refetchInterval: 30000 },
+  )
+  const { data: completedData, isLoading: loadingCompleted } = useCommitments({
+    client_id: clientId,
+    status: 'completed',
+  })
+  const { data: abandonedData, isLoading: loadingAbandoned } = useCommitments({
+    client_id: clientId,
+    status: 'abandoned',
+  })
 
-  // Past commitments (grouped)
-  const [pastGroups, setPastGroups] = useState<PanelCommitmentGroup[]>([])
-  const [loadingPast, setLoadingPast] = useState(false)
+  const allActiveCommitments = useMemo<Commitment[]>(
+    () => [
+      ...(inProgressData?.commitments ?? []),
+      ...(activeData?.commitments ?? []),
+    ],
+    [activeData, inProgressData],
+  )
+  const loadingActive = loadingActiveList || loadingInProgress
 
-  // Fetch all active commitments
-  useEffect(() => {
-    const fetchActive = async (showLoading = false) => {
-      try {
-        if (showLoading) setLoadingActive(true)
-        const response = await CommitmentService.listCommitments({
-          client_id: clientId,
-          status: 'active',
-        })
-        setAllActiveCommitments(response.commitments)
-      } catch (error) {
-        console.error('Failed to fetch active commitments:', error)
-      } finally {
-        if (showLoading) setLoadingActive(false)
-      }
-    }
-
-    if (clientId) {
-      fetchActive(true)
-      const interval = setInterval(() => fetchActive(false), 30000)
-      return () => clearInterval(interval)
-    }
-  }, [clientId])
-
-  // Fetch past (completed/abandoned) commitments
-  useEffect(() => {
-    const fetchPast = async () => {
-      try {
-        setLoadingPast(true)
-        const [completedRes, abandonedRes] = await Promise.all([
-          CommitmentService.listCommitments({
-            client_id: clientId,
-            status: 'completed',
-          }),
-          CommitmentService.listCommitments({
-            client_id: clientId,
-            status: 'abandoned',
-          }),
-        ])
-        const all = [...completedRes.commitments, ...abandonedRes.commitments]
-        setPastGroups(groupCommitmentsBySession(all as PanelCommitment[]))
-      } catch (error) {
-        console.error('Failed to fetch past commitments:', error)
-      } finally {
-        setLoadingPast(false)
-      }
-    }
-
-    if (clientId) fetchPast()
-  }, [clientId])
+  const pastGroups = useMemo<PanelCommitmentGroup[]>(
+    () =>
+      groupCommitmentsBySession([
+        ...(completedData?.commitments ?? []),
+        ...(abandonedData?.commitments ?? []),
+      ] as PanelCommitment[]),
+    [completedData, abandonedData],
+  )
+  const loadingPast = loadingCompleted || loadingAbandoned
 
   const sessionCommitments = [...(sessionData?.commitments ?? [])]
     .filter(c => !optimisticRemovals.has(c.id))

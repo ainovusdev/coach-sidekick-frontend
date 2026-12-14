@@ -15,6 +15,7 @@ interface SprintKanbanBoardProps {
   onCommitmentClick?: (commitment: any) => void
   onCommitmentUpdate?: () => void
   onDelete?: (commitment: any) => void
+  className?: string
 }
 
 /**
@@ -28,6 +29,7 @@ export function SprintKanbanBoard({
   onCommitmentClick,
   onCommitmentUpdate,
   onDelete,
+  className,
 }: SprintKanbanBoardProps) {
   const queryClient = useQueryClient()
   const { fireConfetti } = useConfetti()
@@ -73,6 +75,7 @@ export function SprintKanbanBoard({
     <CommitmentKanbanBoard
       commitments={commitments}
       targets={targets}
+      className={className}
       onDrop={handleDrop}
       onCommitmentClick={onCommitmentClick}
       onDelete={onDelete}
