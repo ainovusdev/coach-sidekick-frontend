@@ -7,6 +7,10 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'sonner' // NEW: Add Sonner toasts
 import posthog from 'posthog-js'
 import { captureException } from '@/lib/posthog-capture'
+import {
+  clearPostLoginPath,
+  peekPostLoginPath,
+} from '@/lib/post-login-redirect'
 
 /**
  * Report an auth failure to PostHog only when it's unexpected — a network
@@ -210,8 +214,14 @@ export function AuthProvider({ children }: AuthProviderProps) {
         duration: 3000,
       })
 
+      // A link that needed a sign-in first (the "review this session" email)
+      // wins over the role home. Peek only: the /auth page routes too, and the
+      // destination's guard clears it.
+      const next = peekPostLoginPath()
       // Smart redirect based on roles
-      if (authService.isAdmin()) {
+      if (next) {
+        router.push(next)
+      } else if (authService.isAdmin()) {
         router.push('/admin/dashboard')
       } else if (authService.isCoach()) {
         router.push('/')
@@ -262,6 +272,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
       if (typeof window !== 'undefined') {
         sessionStorage.removeItem(TZ_SYNCED_FLAG)
       }
+      // Whoever signs in next in this tab starts from their own home.
+      clearPostLoginPath()
 
       // NEW: Success toast
       toast.success('Logged Out', {

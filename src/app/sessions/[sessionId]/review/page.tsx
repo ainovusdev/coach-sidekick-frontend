@@ -42,13 +42,25 @@ export default function SessionReviewPage({
 }: {
   params: Promise<{ sessionId: string }>
 }) {
-  const router = useRouter()
   const resolvedParams = React.use(params)
+  // The guard wraps every state of the page, loading and error included.
+  // People arrive here from the "shared with you" email, often signed out:
+  // they are sent to sign in and brought back, rather than shown "Session
+  // not available" for a session they were just given.
+  return (
+    <ProtectedRoute loadingMessage="Loading review..." rememberPath>
+      <SessionReview sessionId={resolvedParams.sessionId} />
+    </ProtectedRoute>
+  )
+}
+
+function SessionReview({ sessionId }: { sessionId: string }) {
+  const router = useRouter()
   const queryClient = useQueryClient()
   const { userId } = useAuth()
   const [evalDialogOpen, setEvalDialogOpen] = useState(false)
 
-  const { data, isLoading, error } = useSessionReview(resolvedParams.sessionId)
+  const { data, isLoading, error } = useSessionReview(sessionId)
   const { data: evaluations = [] } = useCoachEvaluations(data?.id, {
     enabled: !!data?.id,
   })
@@ -134,76 +146,74 @@ export default function SessionReviewPage({
   const backLabel = data.is_owner ? 'Back to sessions' : 'Back to shared'
 
   return (
-    <ProtectedRoute loadingMessage="Loading review...">
-      <PageLayout>
-        <div className="min-h-screen bg-surface-1 ">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-            <div className="mb-6 flex items-start justify-between gap-4">
-              <div className="min-w-0">
-                <button
-                  onClick={() => router.push(backHref)}
-                  className="text-sm text-app-secondary hover:text-app-primary transition-colors flex items-center gap-1 mb-2"
-                >
-                  <ArrowLeft className="h-4 w-4" />
-                  {backLabel}
-                </button>
-                <h1 className="text-xl font-semibold text-app-primary truncate">
-                  {data.title || 'Session review'}
-                </h1>
-                {metaParts.length > 0 && (
-                  <p className="text-sm text-app-secondary mt-1">
-                    {metaParts.join(' · ')}
-                  </p>
-                )}
-              </div>
-              <div className="shrink-0">
-                <Button
-                  type="button"
-                  variant={myEvaluation ? 'outline' : 'default'}
-                  size="sm"
-                  onClick={() => setEvalDialogOpen(true)}
-                >
-                  <ClipboardCheck className="h-4 w-4 mr-1.5" />
-                  {myEvaluation
-                    ? 'View / edit your evaluation'
-                    : 'Evaluate session'}
-                </Button>
-              </div>
-            </div>
-
-            <VideoReviewPanel
-              sessionId={data.id}
-              videoUrl={data.video_url}
-              videoUnavailable={data.video_unavailable}
-              videoAnchorAt={pickVideoAnchor(
-                data.recording_started_at,
-                data.transcript,
-                data.started_at,
+    <PageLayout>
+      <div className="min-h-screen bg-surface-1 ">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+          <div className="mb-6 flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <button
+                onClick={() => router.push(backHref)}
+                className="text-sm text-app-secondary hover:text-app-primary transition-colors flex items-center gap-1 mb-2"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                {backLabel}
+              </button>
+              <h1 className="text-xl font-semibold text-app-primary truncate">
+                {data.title || 'Session review'}
+              </h1>
+              {metaParts.length > 0 && (
+                <p className="text-sm text-app-secondary mt-1">
+                  {metaParts.join(' · ')}
+                </p>
               )}
-              transcript={data.transcript}
-              isOwner={data.is_owner}
-              onRefreshVideoUrl={handleRefreshVideoUrl}
-              transcriptCollapsedByDefault
-            />
-
-            {(data.is_owner || data.is_admin) && (
-              <EvaluationsList
-                sessionId={data.id}
-                evaluations={evaluations}
-                currentUserId={userId}
-                isAdmin={data.is_admin}
-              />
-            )}
+            </div>
+            <div className="shrink-0">
+              <Button
+                type="button"
+                variant={myEvaluation ? 'outline' : 'default'}
+                size="sm"
+                onClick={() => setEvalDialogOpen(true)}
+              >
+                <ClipboardCheck className="h-4 w-4 mr-1.5" />
+                {myEvaluation
+                  ? 'View / edit your evaluation'
+                  : 'Evaluate session'}
+              </Button>
+            </div>
           </div>
-        </div>
 
-        <CoachEvaluationDialog
-          sessionId={data.id}
-          open={evalDialogOpen}
-          onOpenChange={setEvalDialogOpen}
-          existingEvaluation={myEvaluation}
-        />
-      </PageLayout>
-    </ProtectedRoute>
+          <VideoReviewPanel
+            sessionId={data.id}
+            videoUrl={data.video_url}
+            videoUnavailable={data.video_unavailable}
+            videoAnchorAt={pickVideoAnchor(
+              data.recording_started_at,
+              data.transcript,
+              data.started_at,
+            )}
+            transcript={data.transcript}
+            isOwner={data.is_owner}
+            onRefreshVideoUrl={handleRefreshVideoUrl}
+            transcriptCollapsedByDefault
+          />
+
+          {(data.is_owner || data.is_admin) && (
+            <EvaluationsList
+              sessionId={data.id}
+              evaluations={evaluations}
+              currentUserId={userId}
+              isAdmin={data.is_admin}
+            />
+          )}
+        </div>
+      </div>
+
+      <CoachEvaluationDialog
+        sessionId={data.id}
+        open={evalDialogOpen}
+        onOpenChange={setEvalDialogOpen}
+        existingEvaluation={myEvaluation}
+      />
+    </PageLayout>
   )
 }

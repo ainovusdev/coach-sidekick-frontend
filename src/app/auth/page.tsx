@@ -4,6 +4,7 @@ import { useAuth } from '@/contexts/auth-context'
 import { AuthForm } from '@/components/auth/auth-form'
 import { useRouter } from 'next/navigation'
 import { Suspense, useEffect } from 'react'
+import { peekPostLoginPath } from '@/lib/post-login-redirect'
 
 export default function AuthPage() {
   const { isAuthenticated, loading, roles } = useAuth()
@@ -17,7 +18,12 @@ export default function AuthPage() {
       const hasClient = roles.includes('client')
       const isClientOnly = roles.length === 1 && hasClient
 
-      if (hasAdmin) {
+      // A link that needed a sign-in first (see post-login-redirect) wins
+      // over the role home. signIn() routes to the same place.
+      const next = peekPostLoginPath()
+      if (next) {
+        router.push(next)
+      } else if (hasAdmin) {
         router.push('/admin/dashboard')
       } else if (hasCoach) {
         router.push('/')

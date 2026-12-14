@@ -12,6 +12,7 @@ import {
   Flag,
   MessageSquare,
   UserPlus,
+  Video,
   type LucideIcon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -66,6 +67,8 @@ const EVENT_ICON: Record<string, LucideIcon> = {
   // comments on goals, outcomes, sprints, sandbox outcomes and visions
   commented: MessageSquare,
   mentioned: AtSign,
+  // another coach shared a session with you for review
+  session_shared: Video,
 }
 
 function contextLine(n: AppNotification): string {
