@@ -29,7 +29,7 @@ Package manager is **pnpm** (`packageManager` in `package.json`); never npm or y
 
 ## Rules
 
-- **Impersonation headers.** `sessionStorage` `view_as_client_id` / `view_as_coach_id` become `X-View-As-Client` / `X-View-As-Coach`; a coachee's chosen profile `active_client_id` becomes `X-Active-Client`. `api-client.ts` and `axios-config.ts` add them automatically. Any raw `fetch()` (file uploads with `FormData`, a few portal pages) must add them by hand or super-admin view-as silently breaks.
+- **Impersonation headers.** `sessionStorage` `view_as_client_id` / `view_as_coach_id` become `X-View-As-Client` / `X-View-As-Coach`; a coachee's profile `active_client_id` becomes `X-Active-Client`. That key is only the tab's pin (set by `profile-switcher.tsx`); the choice itself is saved on the account through `PUT /client-portal/profiles/active`, so never move it to `localStorage`. `api-client.ts` and `axios-config.ts` add them automatically. Any raw `fetch()` (file uploads with `FormData`, a few portal pages) must add them by hand or super-admin view-as silently breaks.
 - **Client portal** (`src/app/client-portal/*`): new per-coachee data is keyed by `client_id`, never `user_id`. One user can have several client profiles (`profile-switcher.tsx`).
 - Client email is unique per coach, not globally.
 - Keep the `useCommitments` filter object shape unchanged; its cache keys are shared across pages.
