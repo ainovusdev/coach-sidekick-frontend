@@ -13,6 +13,7 @@ import { BatchSaveStatus } from '@/components/meeting/batch-save-status'
 import { useLivePrepAnswers } from '@/hooks/queries/use-questionnaire'
 import { useMeetingData } from './hooks/use-meeting-data'
 import MeetingHeader from './components/meeting-header'
+import { LiveStatusBanner } from './components/live-status-banner'
 import MeetingPanels from './components/meeting-panels'
 
 /** What the coach can bring up over the meeting screen. */
@@ -284,6 +285,11 @@ export default function MeetingPage() {
             overlaysAvailable ? () => openOverlay('prep', 'button') : undefined
           }
           prepHasAnswers={hasPrepAnswers}
+        />
+        <LiveStatusBanner
+          bot={bot}
+          transcriptCount={transcript.length}
+          isMeetingEnded={isMeetingEnded}
         />
       </div>
       <div className="flex-1 flex flex-col overflow-hidden">

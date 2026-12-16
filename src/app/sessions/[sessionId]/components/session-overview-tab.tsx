@@ -66,6 +66,8 @@ interface SessionOverviewTabProps {
   sessionId: string
   clientId?: string
   transcript?: TranscriptEntry[]
+  /** A line shown above the transcript, e.g. where it came from. */
+  transcriptNote?: string
   isViewer?: boolean
   onViewAnalysis: () => void
   onRefreshCommitments?: () => void
@@ -88,6 +90,7 @@ export function SessionOverviewTab({
   sessionId,
   clientId,
   transcript,
+  transcriptNote,
   isViewer = false,
   onViewAnalysis,
   onRefreshCommitments,
@@ -498,6 +501,14 @@ export function SessionOverviewTab({
             <CollapsibleContent>
               <CardContent className="pt-0">
                 <div className="border-t border-app-border pt-4 space-y-6">
+                  {transcriptNote && (
+                    <p
+                      className="text-xs text-ink-3"
+                      data-testid="transcript-note"
+                    >
+                      {transcriptNote}
+                    </p>
+                  )}
                   <TranscriptViewer transcript={transcript} />
                 </div>
               </CardContent>

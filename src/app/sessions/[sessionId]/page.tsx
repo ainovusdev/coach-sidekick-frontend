@@ -39,6 +39,13 @@ import { useAuth } from '@/contexts/auth-context'
 import posthog from 'posthog-js'
 import { isPresignedUrlExpired } from '@/lib/presigned-url'
 import { GroupParticipantBar } from './components/group-participant-bar'
+import { BotOutcomeNotice } from './components/bot-outcome-notice'
+import {
+  emptyBotSessionState,
+  isAwaitingBotVerdict,
+  isRecoveredSummaryPending,
+  wasTranscribedFromRecording,
+} from '@/lib/bot-session-state'
 import { QuickNote } from '@/components/session-notes/quick-note'
 import {
   AnalysisService,
@@ -117,12 +124,27 @@ export default function SessionDetailsPage({
     error: queryError,
   } = useSessionDetails(resolvedParams.sessionId, {
     refetchInterval: query => {
-      const s: any = (query.state.data as any)?.session
-      if (!s || s.status !== 'scheduled' || !s.bot_id) return false
-      if (!s.scheduled_for) return 30_000
-      const startMs = new Date(s.scheduled_for).getTime()
-      const fiveMin = 5 * 60 * 1000
-      return startMs - Date.now() <= fiveMin ? 10_000 : 30_000
+      const data: any = query.state.data
+      const s: any = data?.session
+      if (!s) return false
+      if (s.status === 'scheduled' && s.bot_id) {
+        if (!s.scheduled_for) return 30_000
+        const startMs = new Date(s.scheduled_for).getTime()
+        const fiveMin = 5 * 60 * 1000
+        return startMs - Date.now() <= fiveMin ? 10_000 : 30_000
+      }
+      // A bot session that ended with no transcript is being looked at, or
+      // transcribed from its recording, by the backend: this page is cached
+      // for a day, so keep reading until the verdict and the summary land.
+      const hasTranscripts =
+        (data.transcript?.length ?? 0) > 0 ||
+        (data.meeting_summary?.total_transcript_entries ?? 0) > 0
+      if (
+        isAwaitingBotVerdict(emptyBotSessionState(s, hasTranscripts)) ||
+        isRecoveredSummaryPending(s)
+      )
+        return 20_000
+      return false
     },
   })
   const error = queryError ? String(queryError) : null
@@ -591,15 +613,27 @@ export default function SessionDetailsPage({
       meeting_summary.total_transcript_entries > 0)
   const isPendingUpload = session.status === 'pending_upload'
   const isProcessing = session.transcription_status === 'processing'
+  // Why a finished bot session is empty, when the backend knows: it is being
+  // transcribed from the recording, or the bot never recorded, or the
+  // recording could not be used. While the verdict or the transcript is on its
+  // way, nothing asks the coach to upload or to start another bot.
+  const emptyBotState = emptyBotSessionState(session, !!transcriptsExist)
+  const awaitingBotVerdict = isAwaitingBotVerdict(emptyBotState)
   // A session is "scheduled" (show StartBotCard) if:
   // - status is explicitly "scheduled", OR
   // - it was originally scheduled (has scheduled_for) and has no transcripts yet
   //   (covers the case where a previous bot was kicked/failed)
   const isScheduled =
     session.status === 'scheduled' ||
-    (session.scheduled_for && !transcriptsExist && !isProcessing)
+    (session.scheduled_for &&
+      !transcriptsExist &&
+      !isProcessing &&
+      !awaitingBotVerdict)
   const needsUpload =
-    (isPendingUpload || !transcriptsExist) && !isProcessing && !isScheduled
+    (isPendingUpload || !transcriptsExist) &&
+    !isProcessing &&
+    !isScheduled &&
+    !awaitingBotVerdict
   // Only coaching calls are evaluated: other call types get no Analysis tab,
   // no Regenerate and no scores (the server hides them too).
   const isCoaching = isCoachingCall(session.call_type)
@@ -654,6 +688,9 @@ export default function SessionDetailsPage({
             {/* Scheduled Session State */}
             {isScheduled && !showUploaderForScheduled ? (
               <div className="space-y-6">
+                {emptyBotState && (
+                  <BotOutcomeNotice state={emptyBotState} canUpload={false} />
+                )}
                 {/* Pre-Session Responses */}
                 <PreSessionResponses
                   sessionId={session.id}
@@ -697,8 +734,13 @@ export default function SessionDetailsPage({
                   }}
                 />
               </div>
+            ) : awaitingBotVerdict && emptyBotState ? (
+              <BotOutcomeNotice state={emptyBotState} canUpload={false} />
             ) : needsUpload && !isViewer ? (
               <div className="max-w-2xl mx-auto">
+                {emptyBotState && (
+                  <BotOutcomeNotice state={emptyBotState} canUpload />
+                )}
                 <MediaUploader
                   sessionId={session.id}
                   sessionTitle={session.title}
@@ -712,6 +754,8 @@ export default function SessionDetailsPage({
                   }}
                 />
               </div>
+            ) : needsUpload && isViewer && emptyBotState ? (
+              <BotOutcomeNotice state={emptyBotState} canUpload={false} />
             ) : needsUpload && isViewer ? (
               <Card className="max-w-2xl mx-auto">
                 <CardContent className="p-8 text-center">
@@ -910,6 +954,11 @@ export default function SessionDetailsPage({
                       sessionId={sessionData.session.id}
                       clientId={clientId}
                       transcript={transcript}
+                      transcriptNote={
+                        wasTranscribedFromRecording(session)
+                          ? 'Transcribed from the recording after the call, because captions were off.'
+                          : undefined
+                      }
                       isViewer={isViewer}
                       onViewAnalysis={() => setActiveTab('analysis')}
                       onRefreshCommitments={refreshCommitments}

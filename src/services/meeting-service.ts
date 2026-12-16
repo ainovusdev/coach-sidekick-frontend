@@ -38,6 +38,7 @@ interface BotInfo {
   meeting_status?: string
   duration_seconds?: number
   updated_at?: string
+  sub_code?: string | null
 }
 
 interface StopBotResponse {
@@ -73,14 +74,23 @@ export class MeetingService {
     return response
   }
 
-  static async getBotInfo(botId: string): Promise<BotInfo> {
+  /**
+   * `quiet` is for the repeated background check on the live page: a failed
+   * one shows no error toast and logs nothing (the next one is seconds away).
+   */
+  static async getBotInfo(
+    botId: string,
+    options?: { quiet?: boolean },
+  ): Promise<BotInfo> {
     try {
       const response = await ApiClient.get(
         `${BACKEND_URL}/bots/${botId}/status`,
+        undefined,
+        options,
       )
       return response
     } catch (error) {
-      console.error('Error fetching bot info:', error)
+      if (!options?.quiet) console.error('Error fetching bot info:', error)
       // Return default if all fails
       return {
         id: botId,

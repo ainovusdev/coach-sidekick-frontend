@@ -6,6 +6,8 @@ export interface Bot {
   meeting_url: string
   platform?: string
   meeting_id?: string
+  /** When the bot entered `status`, per Recall. */
+  status_since?: string
 }
 
 export interface TranscriptEntry {

@@ -20,6 +20,23 @@ interface UseBotDataReturn {
 
 const REFRESH_INTERVAL = 30000 // 30 seconds as fallback when WebSocket is disconnected
 
+// The socket only carries the bot's end-of-call statuses, so the steps before
+// recording ("joining", "waiting to be admitted") are read from the backend.
+// Once the bot is recording, or a transcript line has arrived, there is nothing
+// left to learn this way: the end of the call does come over the socket.
+const STATUS_POLL_INTERVAL = 15000
+const NO_POLL_BOT_STATUSES = [
+  'in_call_recording',
+  'call_ended',
+  'recording_done',
+  'done',
+  'fatal',
+  'error',
+  'completed',
+  'stopped',
+  'media_expired',
+]
+
 export function useBotData(botId: string): UseBotDataReturn {
   const [bot, setBot] = useState<Bot | null>(null)
   const [transcript, setTranscript] = useState<TranscriptEntry[]>([])
@@ -93,6 +110,7 @@ export function useBotData(botId: string): UseBotDataReturn {
           meeting_url: botInfo.meeting_url || '#',
           platform: botInfo.platform || 'unknown',
           meeting_id: botInfo.meeting_id,
+          status_since: botInfo.updated_at,
         }
         setBot(normalizedBot)
 
@@ -163,6 +181,8 @@ export function useBotData(botId: string): UseBotDataReturn {
         return {
           ...prev,
           status: data.status,
+          status_since:
+            data.status === prev.status ? prev.status_since : data.timestamp,
         }
       })
     },
@@ -229,6 +249,28 @@ export function useBotData(botId: string): UseBotDataReturn {
   useEffect(() => {
     fetchBotData()
   }, [fetchBotData])
+
+  const botStatus = bot?.status
+  const hasTranscript = transcript.length > 0
+  useEffect(() => {
+    if (!botStatus || hasTranscript) return
+    if (NO_POLL_BOT_STATUSES.includes(botStatus.toLowerCase())) return
+    const interval = setInterval(async () => {
+      const botInfo = await MeetingService.getBotInfo(botId, { quiet: true })
+      // 'unknown' is what the service returns when the request failed.
+      if (!botInfo?.status || botInfo.status === 'unknown') return
+      setBot(prev =>
+        prev
+          ? {
+              ...prev,
+              status: botInfo.status,
+              status_since: botInfo.updated_at ?? prev.status_since,
+            }
+          : prev,
+      )
+    }, STATUS_POLL_INTERVAL)
+    return () => clearInterval(interval)
+  }, [botId, botStatus, hasTranscript])
 
   useEffect(() => {
     // Only use polling when WebSocket is disconnected

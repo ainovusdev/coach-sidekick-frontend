@@ -38,7 +38,10 @@ if (typeof window !== 'undefined') {
 export class ApiClient {
   private static DEFAULT_TIMEOUT = 30000 // 30 seconds
 
-  private static async handleErrorResponse(response: Response): Promise<never> {
+  private static async handleErrorResponse(
+    response: Response,
+    quiet = false,
+  ): Promise<never> {
     const status = response.status
     let errorMessage = `HTTP error! status: ${status}`
     let structuredDetail: Record<string, any> | undefined
@@ -123,7 +126,9 @@ export class ApiClient {
     // Show toast immediately. 409 Conflict carries a structured decision for
     // the caller to present (e.g. "this person is in a group"), so it is
     // left to the caller rather than toasted generically.
-    if (status !== 409) {
+    // A quiet request is one the user did not make (a background status
+    // check): its failure is thrown to the caller but never announced.
+    if (status !== 409 && !quiet) {
       showToast()
     }
 
@@ -276,7 +281,11 @@ export class ApiClient {
     return await response.json()
   }
 
-  static async get(url: string, timeout?: number) {
+  static async get(
+    url: string,
+    timeout?: number,
+    options?: { quiet?: boolean },
+  ) {
     const headers = await this.getAuthHeaders()
 
     const response = await this.fetchWithTimeout(
@@ -289,7 +298,7 @@ export class ApiClient {
     )
 
     if (!response.ok) {
-      await this.handleErrorResponse(response)
+      await this.handleErrorResponse(response, options?.quiet)
     }
 
     return await response.json()
