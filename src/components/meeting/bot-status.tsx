@@ -23,6 +23,9 @@ export function BotStatus({ bot, onStop, compact = false }: BotStatusProps) {
 
     switch (status.toLowerCase()) {
       case 'joining':
+      case 'joining_call':
+      case 'in_waiting_room':
+      case 'in_call_not_recording':
         return 'yellow'
       case 'in_meeting':
       case 'in_call_recording':
@@ -42,7 +45,12 @@ export function BotStatus({ bot, onStop, compact = false }: BotStatusProps) {
 
     switch (status.toLowerCase()) {
       case 'joining':
+      case 'joining_call':
         return 'Joining Meeting'
+      case 'in_waiting_room':
+        return 'Waiting to be admitted'
+      case 'in_call_not_recording':
+        return 'In call, not recording'
       case 'in_meeting':
         return 'In Meeting'
       case 'in_call_recording':

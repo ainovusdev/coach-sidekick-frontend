@@ -96,7 +96,7 @@ export default function TranscriptViewer({
               No transcript available
             </p>
             <p className="text-sm text-ink-4 mt-1">
-              Messages will appear here once the meeting starts
+              Nothing was transcribed for this session
             </p>
           </div>
         ) : (
