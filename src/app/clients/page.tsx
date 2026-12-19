@@ -256,6 +256,7 @@ export default function ClientsPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="recent">Most Recent</SelectItem>
+                  <SelectItem value="oldest">Least Recent</SelectItem>
                   <SelectItem value="name">Name (A-Z)</SelectItem>
                   <SelectItem value="sessions">Most Sessions</SelectItem>
                 </SelectContent>

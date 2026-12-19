@@ -20,6 +20,7 @@ import {
   UserCheck,
   Send,
   Clock,
+  UserX,
 } from 'lucide-react'
 import { StatusFilter } from '../hooks/use-clients-data'
 
@@ -61,6 +62,11 @@ const STATUS_OPTIONS: {
     value: 'not_invited',
     label: 'Not Invited',
     icon: <User className="h-3 w-3" />,
+  },
+  {
+    value: 'no_recent_session',
+    label: 'No session in 30+ days',
+    icon: <UserX className="h-3 w-3" />,
   },
 ]
 
@@ -106,6 +112,7 @@ export default function ClientsFilters({
                 variant="outline"
                 size="sm"
                 className="min-w-[160px] justify-between text-xs"
+                data-testid="clients-status-filter"
               >
                 <div className="flex items-center gap-2">
                   <UserCheck className="h-3 w-3" />
@@ -114,7 +121,7 @@ export default function ClientsFilters({
                 <ChevronDown className="h-3 w-3 opacity-50" />
               </Button>
             </PopoverTrigger>
-            <PopoverContent className="w-[200px] p-0" align="start">
+            <PopoverContent className="w-[220px] p-0" align="start">
               <div className="p-1">
                 {STATUS_OPTIONS.map(option => (
                   <button
