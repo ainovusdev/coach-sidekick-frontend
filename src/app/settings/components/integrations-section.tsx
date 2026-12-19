@@ -133,8 +133,10 @@ export function IntegrationsSection() {
                     Auto-send pre-session questionnaire
                   </Label>
                   <p className="text-sm text-muted-foreground">
-                    Email the questionnaire to the matched client when an event
-                    is added to your calendar.
+                    For sessions that come from your calendar. When this is off,
+                    none of them send the questionnaire, even for a client who
+                    has it switched on. When it is on, each client&apos;s own
+                    switch decides.
                   </p>
                 </div>
                 <Switch
