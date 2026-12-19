@@ -58,6 +58,7 @@ import { PreSessionResponses } from './components/pre-session-responses'
 import { CommitmentCreatePanel } from '@/components/commitments/commitment-create-panel'
 import { CommitmentDetailPanel } from '@/components/commitments/commitment-detail-panel'
 import { toast } from 'sonner'
+import { clientRecordingUrl } from '@/lib/client-recording-link'
 import { useSessionDetails } from '@/hooks/queries/use-session-details'
 import { useCommitments } from '@/hooks/queries/use-commitments'
 import { useQueryClient } from '@tanstack/react-query'
@@ -420,6 +421,23 @@ export default function SessionDetailsPage({
     }
   }
 
+  // Copy the link that opens this session's recording in the client's portal.
+  const handleCopyClientLink = async () => {
+    try {
+      await navigator.clipboard.writeText(
+        clientRecordingUrl(resolvedParams.sessionId),
+      )
+    } catch {
+      // Clipboard API is unavailable over plain http and in some embedded views.
+      toast.error('Could not copy the link')
+      return
+    }
+    toast.success('Client link copied', {
+      description:
+        'It opens the recording in their portal after they sign in. Only a client on this session can open it.',
+    })
+  }
+
   // Download transcript handler
   const handleDownloadTranscript = () => {
     if (!sessionData?.transcript || sessionData.transcript.length === 0) return
@@ -677,6 +695,15 @@ export default function SessionDetailsPage({
             sendingEmail={sendingEmail}
             onDownloadTranscript={
               !isViewer && hasTranscripts ? handleDownloadTranscript : undefined
+            }
+            onCopyClientLink={
+              // Only when there is a recording for the client to open, and a
+              // client (or group of them) the session belongs to.
+              !isViewer &&
+              session.video_url &&
+              (clientId || session.is_group_session)
+                ? handleCopyClientLink
+                : undefined
             }
           />
 

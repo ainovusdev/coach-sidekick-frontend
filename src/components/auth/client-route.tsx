@@ -1,11 +1,15 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/contexts/auth-context'
 import { useMySandboxes } from '@/hooks/queries/use-sandboxes'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import {
+  clearPostLoginPath,
+  rememberPostLoginPath,
+} from '@/lib/post-login-redirect'
 
 interface ClientRouteProps {
   children: React.ReactNode
@@ -49,10 +53,27 @@ export function ClientRoute({ children }: ClientRouteProps) {
   const { data: mine, isLoading: mineLoading } = useMySandboxes(noProfile)
   const onSandboxes = (mine?.sandboxes?.length ?? 0) > 0
 
+  // A link to one session (the "watch your recording" link a coach sends or
+  // the summary email carries) should survive the sign-in it needs. Only for
+  // someone who ARRIVED signed out: a person logging out here is leaving, and
+  // the next sign-in in this tab must not land on the page they were reading.
+  const wasSignedIn = useRef(false)
+
   useEffect(() => {
-    if (!loading && !isAuthenticated) {
+    if (loading) return
+    if (!isAuthenticated) {
+      if (
+        !wasSignedIn.current &&
+        window.location.pathname.startsWith('/client-portal/sessions/')
+      ) {
+        rememberPostLoginPath()
+      }
       // Only redirect to auth if not authenticated
       router.push('/auth')
+    } else {
+      wasSignedIn.current = true
+      // In the portal: a remembered address has done its job, or is stale.
+      clearPostLoginPath()
     }
   }, [isAuthenticated, loading, router])
 
