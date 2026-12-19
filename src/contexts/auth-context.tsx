@@ -271,7 +271,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const isAdmin = () => hasAnyRole(['super_admin', 'admin'])
   const isSuperAdmin = () => hasRole('super_admin')
   const isCoach = () => hasRole('coach') || hasRole('trainee')
-  const isViewer = () => hasRole('viewer')
+  // Viewer-ONLY: a coach or admin who also holds the viewer role is not
+  // treated as a viewer (see `isViewer` in permission-context).
+  const isViewer = () =>
+    hasRole('viewer') &&
+    !hasAnyRole(['super_admin', 'admin', 'coach', 'trainee'])
   const isClient = () => hasRole('client') // NEW
 
   const hasClientAccess = (clientId: string) => {

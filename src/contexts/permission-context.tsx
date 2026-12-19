@@ -281,8 +281,16 @@ export function PermissionProvider({
       )
     },
 
+    // Read-only applies to people who are ONLY viewers. A coach, trainee or
+    // admin who was also given the viewer role keeps what their other role
+    // allows: asking `hasRole('viewer')` here made such a coach read-only on
+    // every page (no upload, no edit, no transcript). Same answer as
+    // `isViewerOnly`; both names are kept because call sites use this one.
     isViewer: () => {
-      return hasRole('viewer')
+      return (
+        hasRole('viewer') &&
+        !hasAnyRole(['super_admin', 'admin', 'coach', 'trainee'])
+      )
     },
 
     isCoach: () => {

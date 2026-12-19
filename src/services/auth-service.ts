@@ -296,8 +296,13 @@ class AuthService {
     return this.hasRole('coach') || this.hasRole('trainee')
   }
 
+  // Viewer-ONLY: a coach or admin who also holds the viewer role is not
+  // treated as a viewer (see `isViewer` in permission-context).
   isViewer(): boolean {
-    return this.hasRole('viewer')
+    return (
+      this.hasRole('viewer') &&
+      !this.hasAnyRole(['super_admin', 'admin', 'coach', 'trainee'])
+    )
   }
 
   // NEW: Check if user has client role
