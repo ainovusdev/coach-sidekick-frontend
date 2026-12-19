@@ -17,6 +17,7 @@ import {
 import { Client } from '@/types/meeting'
 import ClientModal from '@/components/clients/client-modal'
 import { ClientInvitationModal } from '@/components/clients/client-invitation-modal'
+import { DeleteClientDialog } from '@/components/clients/delete-client-dialog'
 import { ConfirmationDialog } from '@/components/ui/confirmation-dialog'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useClientArchive } from '@/hooks/mutations/use-client-archive-mutations'
@@ -51,7 +52,6 @@ export default function ClientsPage() {
   const [showCancelInviteDialog, setShowCancelInviteDialog] = useState(false)
   const [isCancellingInvite, setIsCancellingInvite] = useState(false)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
-  const [isDeleting, setIsDeleting] = useState(false)
 
   // Use the data hook
   const {
@@ -118,28 +118,6 @@ export default function ClientsPage() {
   const openDeleteDialog = (client: Client) => {
     setSelectedClient(client)
     setShowDeleteDialog(true)
-  }
-
-  const handleDeleteClient = async () => {
-    if (!selectedClient) return
-    setIsDeleting(true)
-    try {
-      await ClientService.deleteClient(selectedClient.id)
-      toast.success('Client deleted', {
-        description: `${selectedClient.name} has been permanently deleted.`,
-      })
-      queryClient.invalidateQueries({ queryKey: queryKeys.clients.all })
-      setShowDeleteDialog(false)
-      setSelectedClient(null)
-    } catch (error) {
-      console.error('Error deleting client:', error)
-      toast.error('Failed to delete client', {
-        description:
-          error instanceof Error ? error.message : 'Please try again later',
-      })
-    } finally {
-      setIsDeleting(false)
-    }
   }
 
   const handleCancelInvitation = async () => {
@@ -375,19 +353,19 @@ export default function ClientsPage() {
           onConfirm={handleCancelInvitation}
         />
 
-        {/* Delete Client Dialog */}
-        <ConfirmationDialog
+        {/* Delete: warns when the client has their own portal, offers Archive */}
+        <DeleteClientDialog
+          client={selectedClient}
           open={showDeleteDialog}
-          onOpenChange={open => {
-            if (!isDeleting) {
-              setShowDeleteDialog(open)
-            }
+          onOpenChange={setShowDeleteDialog}
+          onDeleted={deleted => {
+            toast.success('Client deleted', {
+              description: `${deleted.name} has been permanently deleted.`,
+            })
+            queryClient.invalidateQueries({ queryKey: queryKeys.clients.all })
+            setShowDeleteDialog(false)
+            setSelectedClient(null)
           }}
-          title="Delete Client"
-          description={`Permanently delete ${selectedClient?.name}? This will also delete all sessions, transcripts, insights, sprints, commitments, tasks, and portal access for this client. This cannot be undone. To keep their history, archive the client instead.`}
-          confirmText={isDeleting ? 'Deleting...' : 'Delete Client'}
-          variant="destructive"
-          onConfirm={handleDeleteClient}
         />
       </PageLayout>
     </ProtectedRoute>

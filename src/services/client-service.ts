@@ -275,8 +275,18 @@ export class ClientService {
     )
   }
 
-  static async deleteClient(clientId: string): Promise<void> {
-    await ApiClient.delete(`${BACKEND_URL}/clients/${clientId}`)
+  /**
+   * Delete a client and everything under the profile. A client with their own
+   * portal login is refused (409 `client_has_portal_access`) unless `force` is
+   * set, which the delete dialog only does after the coach confirms the loss.
+   */
+  static async deleteClient(
+    clientId: string,
+    options: { force?: boolean } = {},
+  ): Promise<void> {
+    await ApiClient.delete(
+      `${BACKEND_URL}/clients/${clientId}${options.force ? '?force=true' : ''}`,
+    )
   }
 
   /**

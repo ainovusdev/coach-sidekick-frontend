@@ -55,6 +55,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { ClientService } from '@/services/client-service'
+import { DeleteClientDialog } from '@/components/clients/delete-client-dialog'
 import { ClientWinsTimeline } from '@/components/wins/client-wins-timeline'
 import { ClientResourcesTab } from './components/client-resources-tab'
 import { ClientUpcomingSessions } from './components/client-upcoming-sessions'
@@ -83,7 +84,6 @@ export default function ClientDetailPage({
   const { archive, unarchive } = useClientArchive()
   const queryClient = useQueryClient()
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
-  const [isDeleting, setIsDeleting] = useState(false)
   const [showCancelInviteDialog, setShowCancelInviteDialog] = useState(false)
   const [isCancellingInvite, setIsCancellingInvite] = useState(false)
   const [showDeleteGoalDialog, setShowDeleteGoalDialog] = useState(false)
@@ -170,22 +170,6 @@ export default function ClientDetailPage({
       setClientId(clientId)
     })
   }, [params])
-
-  const handleDelete = async () => {
-    if (!client?.id) return
-
-    setIsDeleting(true)
-    try {
-      await ClientService.deleteClient(client.id)
-      // Keep dialog open during navigation
-      router.push('/clients')
-      // Dialog will close when component unmounts
-    } catch (error) {
-      console.error('Error deleting client:', error)
-      setShowDeleteDialog(false)
-      setIsDeleting(false)
-    }
-  }
 
   const handleCancelInvitation = async () => {
     if (!client?.id) return
@@ -710,65 +694,13 @@ export default function ClientDetailPage({
           onCommitmentCreated={id => setSelectedCommitmentId(id)}
         />
 
-        {/* Delete Confirmation Dialog */}
-        <AlertDialog
+        {/* Delete: warns when the client has their own portal, offers Archive */}
+        <DeleteClientDialog
+          client={client}
           open={showDeleteDialog}
-          onOpenChange={open => {
-            // Prevent closing while deleting
-            if (!isDeleting) {
-              setShowDeleteDialog(open)
-            }
-          }}
-        >
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <div className="flex items-center gap-3 mb-2">
-                <div className="p-2 bg-vermillion-bg rounded-full">
-                  <AlertTriangle className="h-5 w-5 text-vermillion" />
-                </div>
-                <AlertDialogTitle>Delete Client</AlertDialogTitle>
-              </div>
-              <AlertDialogDescription className="space-y-3">
-                <p>
-                  Are you sure you want to delete{' '}
-                  <strong>{client?.name}</strong>?
-                </p>
-                <p className="text-sm text-vermillion font-medium">
-                  This action cannot be undone. This will permanently delete:
-                </p>
-                <ul className="text-sm text-ink-2 space-y-1 ml-4">
-                  <li>• All coaching sessions and transcripts</li>
-                  <li>• Session insights and analysis</li>
-                  <li>• Client persona and knowledge base</li>
-                  <li>• Sprints, commitments, and tasks</li>
-                  <li>• Portal invitations and access</li>
-                </ul>
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel disabled={isDeleting}>
-                Cancel
-              </AlertDialogCancel>
-              <AlertDialogAction
-                onClick={handleDelete}
-                disabled={isDeleting}
-                className="bg-vermillion hover:bg-vermillion text-ink-on-dark"
-              >
-                {isDeleting ? (
-                  <>
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    Deleting...
-                  </>
-                ) : (
-                  <>
-                    <Trash2 className="h-4 w-4 mr-2" />
-                    Delete Client
-                  </>
-                )}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+          onOpenChange={setShowDeleteDialog}
+          onDeleted={() => router.push('/clients')}
+        />
 
         {/* Cancel Invitation Confirmation Dialog */}
         <AlertDialog
