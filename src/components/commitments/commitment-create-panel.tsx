@@ -274,6 +274,9 @@ export function CommitmentCreatePanel({
                     placeholder="Commitment title..."
                     className="text-xl font-bold border-none shadow-none focus-visible:ring-0 px-2 py-1 -mx-2 h-auto placeholder:text-ink-4 placeholder:font-bold"
                     maxLength={200}
+                    aria-label="Commitment title"
+                    aria-required="true"
+                    aria-describedby="commitment-create-hint"
                     data-testid="commitment-title-input"
                   />
                 </div>
@@ -548,10 +551,17 @@ export function CommitmentCreatePanel({
 
           {/* Sticky Footer */}
           <div className="border-t border-line p-4 flex items-center justify-between gap-3">
-            <p className="text-xs text-ink-3 min-w-0 truncate">
-              {!anchored && title.trim()
-                ? 'Pick a person or a client first.'
-                : ''}
+            {/* Why Create is disabled, so nobody has to guess. */}
+            <p
+              id="commitment-create-hint"
+              className="text-xs text-ink-3 min-w-0 truncate"
+              data-testid="commitment-create-hint"
+            >
+              {!title.trim()
+                ? 'Add a title to create.'
+                : !anchored
+                  ? 'Pick a person or a client first.'
+                  : ''}
             </p>
             <div className="flex gap-3 shrink-0">
               <Button variant="outline" onClick={onClose}>
