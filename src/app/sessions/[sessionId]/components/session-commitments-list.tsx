@@ -36,6 +36,7 @@ import {
   Plus,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { DueDateField } from '@/components/ui/due-date-field'
 import { formatDateOnly } from '@/lib/date-utils'
 import { cn } from '@/lib/utils'
 
@@ -50,21 +51,60 @@ function CommitmentItem({ commitment, onUpdate }: CommitmentItemProps) {
   const [isSaving, setIsSaving] = useState(false)
   const [isConfirming, setIsConfirming] = useState(false)
   const [isDiscarding, setIsDiscarding] = useState(false)
+  // The API sends a calendar date (sometimes with a time part); keep the day.
+  const savedDate: string | null = commitment.target_date
+    ? String(commitment.target_date).slice(0, 10)
+    : null
   const [editData, setEditData] = useState({
     title: commitment.title,
     description: commitment.description || '',
     status: commitment.status,
+    target_date: savedDate,
   })
 
   const isDraft = commitment.status === 'draft'
+  // A timeline event's or a milestone's dates are set where they live.
+  const dateLocked = !!commitment.timeline_event || !!commitment.milestone
+
+  // By When sits in the details, so editing opens them.
+  const startEditing = () => {
+    setIsEditing(true)
+    setIsExpanded(true)
+  }
+
+  const byWhenField = !dateLocked && (
+    <div className="max-w-xs">
+      <DueDateField
+        id={`by-when-${commitment.id}`}
+        label="By When"
+        value={editData.target_date}
+        onChange={target_date => setEditData(d => ({ ...d, target_date }))}
+      />
+    </div>
+  )
+
+  const byWhenChip = savedDate && !isEditing && (
+    <span
+      className="flex-shrink-0 whitespace-nowrap text-xs text-app-secondary"
+      data-testid="session-commitment-by-when"
+    >
+      By {formatDateOnly(savedDate, 'MMM d')}
+    </span>
+  )
 
   const handleSave = async () => {
     if (isSaving) return
     setIsSaving(true)
     try {
+      const { target_date, ...fields } = editData
       await CommitmentService.updateCommitment(commitment.id, {
-        ...editData,
+        ...fields,
         description: normalizeEditorHtml(editData.description),
+        // Only when it changed: a moved due date is logged on the commitment.
+        // null clears it, which the API accepts.
+        ...(target_date !== savedDate
+          ? { target_date: target_date as string | undefined }
+          : {}),
       })
       toast.success('Commitment updated successfully')
       setIsEditing(false)
@@ -82,6 +122,7 @@ function CommitmentItem({ commitment, onUpdate }: CommitmentItemProps) {
       title: commitment.title,
       description: commitment.description || '',
       status: commitment.status,
+      target_date: savedDate,
     })
     setIsEditing(false)
   }
@@ -194,6 +235,7 @@ function CommitmentItem({ commitment, onUpdate }: CommitmentItemProps) {
                 {commitment.title}
               </p>
             )}
+            {byWhenChip}
 
             <Badge
               variant="secondary"
@@ -244,7 +286,7 @@ function CommitmentItem({ commitment, onUpdate }: CommitmentItemProps) {
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => setIsEditing(true)}
+                  onClick={startEditing}
                   disabled={isConfirming || isDiscarding}
                   className="h-7 px-2"
                   title="Edit commitment"
@@ -298,6 +340,8 @@ function CommitmentItem({ commitment, onUpdate }: CommitmentItemProps) {
                 <p className="text-sm text-app-secondary">No description</p>
               )}
             </div>
+
+            {isEditing && byWhenField}
 
             {/* Transcript Context for AI-extracted */}
             {commitment.transcript_context && (
@@ -391,6 +435,7 @@ function CommitmentItem({ commitment, onUpdate }: CommitmentItemProps) {
               {commitment.title}
             </p>
           )}
+          {byWhenChip}
         </div>
 
         <div className="flex items-center gap-2 flex-shrink-0">
@@ -452,8 +497,9 @@ function CommitmentItem({ commitment, onUpdate }: CommitmentItemProps) {
               <Button
                 size="sm"
                 variant="ghost"
-                onClick={() => setIsEditing(true)}
+                onClick={startEditing}
                 className="h-7 px-2"
+                title="Edit commitment"
               >
                 <Edit2 className="h-3 w-3" />
               </Button>
@@ -504,6 +550,8 @@ function CommitmentItem({ commitment, onUpdate }: CommitmentItemProps) {
               <p className="text-sm text-app-secondary">No description</p>
             )}
           </div>
+
+          {isEditing && byWhenField}
 
           {/* Additional Info */}
           <div className="flex flex-wrap gap-3 text-xs text-app-secondary">
