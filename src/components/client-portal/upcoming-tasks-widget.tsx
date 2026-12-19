@@ -79,7 +79,9 @@ export function UpcomingTasksWidget({
             <Target className="h-4 w-4 text-ink-3 " />
             Your commitments
           </CardTitle>
-          <Link href="/client-portal/dashboard">
+          {/* The board on this page lists every commitment; a bare
+              /client-portal/dashboard link just reloaded the page. */}
+          <Link href="/client-portal/dashboard#board">
             <Button variant="ghost" size="sm" className="text-xs h-7">
               View all
               <ArrowRight className="h-3 w-3 ml-1" />

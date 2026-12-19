@@ -620,31 +620,6 @@ export function GoalsTreeView({
     )
   }
 
-  // Empty state
-  if (goals.length === 0) {
-    return (
-      <Card className="border-line ">
-        <CardContent className="p-12 text-center">
-          <div className="max-w-md mx-auto">
-            <div className="h-16 w-16 rounded-full bg-surface-3 flex items-center justify-center mx-auto mb-4">
-              <Target className="h-8 w-8 text-ink-3 " />
-            </div>
-            <h3 className="text-lg font-semibold text-ink mb-2">
-              No Vision Yet
-            </h3>
-            <p className="text-sm text-ink-3 mb-6">
-              Create your first vision to get started with the tree view.
-            </p>
-            <Button onClick={onCreateNew} size="lg">
-              <Plus className="h-4 w-4 mr-2" />
-              Create Your First Vision
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-    )
-  }
-
   const getFilterDescription = () => {
     if (!selectedNodeId) return 'All commitments'
     if (selectedNodeType === 'goal') {
@@ -752,6 +727,31 @@ export function GoalsTreeView({
                       )}
                     </div>
                   </div>
+                  {/* No vision yet: say so here and keep the board usable, so a
+                      commitment can be captured in the first session. */}
+                  {goals.length === 0 && (
+                    <div
+                      className="mx-2 rounded-lg border border-dashed border-line p-3"
+                      data-testid="board-no-vision"
+                    >
+                      <p className="text-sm font-medium text-ink">
+                        No vision yet
+                      </p>
+                      <p className="mt-0.5 text-xs text-ink-3">
+                        Commitments don&apos;t need one. Add a vision whenever
+                        it&apos;s ready.
+                      </p>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="mt-2.5 h-7 text-xs"
+                        onClick={onCreateGoal ?? onCreateNew}
+                      >
+                        <Plus className="h-3.5 w-3.5 mr-1" />
+                        Create a vision
+                      </Button>
+                    </div>
+                  )}
                   <div className="space-y-1">
                     {visibleGoals.map((goal: any) => {
                       const goalOutcomes = visibleTargets.filter((t: any) =>
