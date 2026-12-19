@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/select'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
+import { TimeZoneSelect } from '@/components/sessions/time-zone-select'
 
 const HOURS = Array.from({ length: 12 }, (_, i) => i + 1)
 // 5-minute granularity: 00, 05, 10, … 55
@@ -74,7 +75,9 @@ export function ReschedulePopover({
   onConfirm,
 }: ReschedulePopoverProps) {
   const [open, setOpen] = useState(false)
-  const tz = resolveTimeZone()
+  // The zone the typed time is read in: the saved Sidekick zone unless
+  // changed here for this one booking.
+  const [tz, setTz] = useState(() => resolveTimeZone())
   const seed = seedFrom(scheduledFor, tz)
   const [date, setDate] = useState<Date | undefined>(seed.date)
   const [hour, setHour] = useState(seed.hour)
@@ -83,8 +86,11 @@ export function ReschedulePopover({
 
   const handleOpenChange = (next: boolean) => {
     if (next) {
-      // re-seed from the latest scheduled value each time we open
-      const s = seedFrom(scheduledFor, tz)
+      // re-seed from the latest scheduled value each time we open, back in
+      // the saved zone
+      const saved = resolveTimeZone()
+      setTz(saved)
+      const s = seedFrom(scheduledFor, saved)
       setDate(s.date)
       setHour(s.hour)
       setMinute(s.minute)
@@ -204,6 +210,13 @@ export function ReschedulePopover({
               </button>
             </div>
           </div>
+
+          <TimeZoneSelect
+            value={tz}
+            onChange={setTz}
+            at={date}
+            className="h-8 w-full text-xs"
+          />
 
           <Button
             size="sm"

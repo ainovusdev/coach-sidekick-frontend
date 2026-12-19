@@ -8,6 +8,7 @@ import { ProcessingProvider } from '@/contexts/processing-context'
 import { QueryProvider } from '@/components/providers/query-provider'
 import { ThemeProvider } from '@/components/providers/theme-provider'
 import { TimezoneInitializer } from '@/components/providers/timezone-initializer'
+import { TimezoneSync } from '@/components/providers/timezone-sync'
 import { SessionReplayController } from '@/components/providers/session-replay-controller'
 import { AgentModalProvider } from '@/components/agent/agent-modal'
 import { Toaster } from 'sonner'
@@ -43,6 +44,7 @@ export default function RootLayout({
           <QueryProvider>
             <AuthProvider>
               <TimezoneInitializer />
+              <TimezoneSync />
               <SessionReplayController />
               <PermissionProvider>
                 <WebSocketProvider>

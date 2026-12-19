@@ -51,6 +51,7 @@ import {
   CallTypeHint,
   CallTypeSelect,
 } from '@/components/sessions/call-type-select'
+import { TimeZoneSelect } from '@/components/sessions/time-zone-select'
 import {
   DEFAULT_CALL_TYPE,
   isCoachingCall,
@@ -113,6 +114,13 @@ export function ScheduleSessionModal({
   const [sendQuestionnaire, setSendQuestionnaire] = useState(true)
   const [callType, setCallType] = useState<CallType>(DEFAULT_CALL_TYPE)
   const [calendarOpen, setCalendarOpen] = useState(false)
+  // The zone the typed time is read in: the saved Sidekick zone unless the
+  // person scheduling picks another. Re-read each time the dialog opens,
+  // because the saved zone loads after this component first mounts.
+  const [timeZone, setTimeZone] = useState(() => resolveTimeZone())
+  React.useEffect(() => {
+    if (isOpen) setTimeZone(resolveTimeZone())
+  }, [isOpen])
   // Which sandbox agreement this session credits. Filled in for us when there
   // is only one; a choice the coach makes when the coachee is in several.
   const [sandbox, setSandbox] = useState<SandboxAssignmentChoice | null>(
@@ -144,10 +152,11 @@ export function ScheduleSessionModal({
     if (period === 'AM' && h === 12) h = 0
     if (period === 'PM' && h !== 12) h += 12
 
-    // Interpret the picked calendar day + time as wall-clock in the coach's
-    // timezone, then convert to the absolute UTC instant we send to the API.
+    // Interpret the picked calendar day + time as wall-clock in the zone
+    // shown under the time, then convert to the absolute UTC instant we send
+    // to the API.
     const pad = (n: number) => String(n).padStart(2, '0')
-    const tz = resolveTimeZone()
+    const tz = timeZone
     const wall = `${sessionDate.getFullYear()}-${pad(
       sessionDate.getMonth() + 1,
     )}-${pad(sessionDate.getDate())}T${pad(h)}:${minute}:00`
@@ -355,6 +364,21 @@ export function ScheduleSessionModal({
                   PM
                 </button>
               </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <Label
+                htmlFor="schedule-time-zone"
+                className="text-xs font-normal text-ink-3"
+              >
+                Time zone
+              </Label>
+              <TimeZoneSelect
+                id="schedule-time-zone"
+                value={timeZone}
+                onChange={setTimeZone}
+                at={sessionDate}
+                className="h-8 w-auto max-w-full text-xs"
+              />
             </div>
           </div>
 
