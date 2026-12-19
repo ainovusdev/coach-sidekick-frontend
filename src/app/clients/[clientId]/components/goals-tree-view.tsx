@@ -451,8 +451,9 @@ export function GoalsTreeView({
           ),
         )
       } else if (selectedNodeType === 'sprint') {
-        // Show commitments for this sprint (via outcomes ONLY)
-        // Get all outcomes that are linked to this sprint (check sprint_ids array)
+        // Show commitments for this sprint: through one of its outcomes, or
+        // linked to the sprint itself (the sprint chips on the create and
+        // detail panels save `linked_sprint_ids`, with no outcome involved).
         const sprintTargetIds = clientTargets
           .filter((t: any) => t.sprint_ids?.includes(selectedNodeId))
           .map((t: any) => t.id)
@@ -461,7 +462,8 @@ export function GoalsTreeView({
           const linkedViaOutcome = c.target_links?.some((link: any) =>
             sprintTargetIds.includes(link.target_id),
           )
-          return linkedViaOutcome
+          const linkedDirectly = c.linked_sprint_ids?.includes(selectedNodeId)
+          return linkedViaOutcome || linkedDirectly
         })
       }
     }
@@ -582,14 +584,19 @@ export function GoalsTreeView({
         c.target_links?.some((link: any) => link.target_id === id),
       )
     }
-    // goal / sprint: via their linked outcomes (exclude unlinked/orphan commitments)
+    // goal / sprint: via their linked outcomes (exclude unlinked/orphan
+    // commitments); a sprint also owns the commitments linked straight to it.
     const outcomeIds = clientTargets
       .filter((t: any) =>
         type === 'goal' ? t.goal_ids?.includes(id) : t.sprint_ids?.includes(id),
       )
       .map((t: any) => t.id)
-    return allCommitments.filter((c: any) =>
-      c.target_links?.some((link: any) => outcomeIds.includes(link.target_id)),
+    return allCommitments.filter(
+      (c: any) =>
+        c.target_links?.some((link: any) =>
+          outcomeIds.includes(link.target_id),
+        ) ||
+        (type === 'sprint' && c.linked_sprint_ids?.includes(id)),
     )
   }
 
@@ -1407,6 +1414,13 @@ export function GoalsTreeView({
           highlightCommentId={highlightCommentId}
           linkedOutcomes={clientTargets.filter((t: any) =>
             (t.goal_ids || []).includes(detailNode.data.id),
+          )}
+          linkedSprints={allSprints.filter((s: any) =>
+            clientTargets.some(
+              (t: any) =>
+                (t.goal_ids || []).includes(detailNode.data.id) &&
+                (t.sprint_ids || []).includes(s.id),
+            ),
           )}
           commitments={getCommitmentsForNode(detailNode.data.id, 'goal')}
           onCommitmentClick={
