@@ -164,6 +164,13 @@ interface ClientAccessInvitation {
   created_at: string
 }
 
+export interface ClientPortalLink {
+  kind: 'sign_in' | 'signup' | 'none'
+  url: string | null
+  email?: string | null
+  expires_at?: string | null
+}
+
 export class ClientService {
   /**
    * Lightweight client list for dropdowns and dashboard.
@@ -270,6 +277,15 @@ export class ClientService {
 
   static async deleteClient(clientId: string): Promise<void> {
     await ApiClient.delete(`${BACKEND_URL}/clients/${clientId}`)
+  }
+
+  /**
+   * The link a coach can paste to a client whose email never arrived: the
+   * sign-in page once they have a login, the open invitation's own link while
+   * one is pending. Only the client's own coach or an admin is given it.
+   */
+  static async getPortalLink(clientId: string): Promise<ClientPortalLink> {
+    return await ApiClient.get(`${BACKEND_URL}/clients/${clientId}/portal-link`)
   }
 
   static async getClientSignupInvitations(

@@ -12,6 +12,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useClientPersona } from '@/hooks/queries/use-personas'
+import { useClientPortalLink } from '@/hooks/queries/use-clients'
+import {
+  copyPortalLink,
+  portalLinkLabel,
+} from '@/components/clients/copy-portal-link'
 import {
   Mail,
   Phone,
@@ -33,6 +38,7 @@ import {
   Trash2,
   XCircle,
   StickyNote,
+  Link2,
 } from 'lucide-react'
 import { formatDate } from '@/lib/date-utils'
 
@@ -68,6 +74,18 @@ export function ClientProfileSection({
   const { data: persona, isLoading: personaLoading } = useClientPersona(
     client.id,
   )
+
+  // A link the coach can paste when the invitation email never arrived. Only
+  // the client's own coach is given one, and only once there is something to
+  // open: a pending invitation or a working login.
+  const { data: portalLink } = useClientPortalLink(
+    client.id,
+    !isViewer &&
+      client.is_my_client !== false &&
+      (client.invitation_status === 'invited' ||
+        client.invitation_status === 'accepted'),
+  )
+  const portalLinkAction = portalLinkLabel(portalLink)
 
   const commitmentCompletionRate =
     totalCommitments > 0
@@ -124,6 +142,15 @@ export function ClientProfileSection({
                   <DropdownMenuItem onClick={onInvite}>
                     <Send className="h-4 w-4 mr-2" />
                     Invite to Portal
+                  </DropdownMenuItem>
+                )}
+                {portalLinkAction && (
+                  <DropdownMenuItem
+                    data-testid="copy-portal-link"
+                    onClick={() => copyPortalLink(portalLink, client.name)}
+                  >
+                    <Link2 className="h-4 w-4 mr-2" />
+                    {portalLinkAction}
                   </DropdownMenuItem>
                 )}
                 {client.invitation_status === 'invited' && onCancelInvite && (

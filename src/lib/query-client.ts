@@ -116,6 +116,8 @@ export const queryKeys = {
     sessions: (id: string) =>
       [...queryKeys.clients.detail(id), 'sessions'] as const,
     stats: (id: string) => [...queryKeys.clients.detail(id), 'stats'] as const,
+    portalLink: (id: string) =>
+      [...queryKeys.clients.detail(id), 'portal-link'] as const,
   },
 
   // Session keys
