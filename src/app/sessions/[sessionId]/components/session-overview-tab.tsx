@@ -82,6 +82,8 @@ interface SessionOverviewTabProps {
   callType?: string | null
   /** The session's own AI summary, shown when there are no insights. */
   sessionSummary?: string | null
+  /** The session just ended and the backend is still analysing it. */
+  analysisOnItsWay?: boolean
 }
 
 export function SessionOverviewTab({
@@ -103,6 +105,7 @@ export function SessionOverviewTab({
   onCreateCommitment,
   callType,
   sessionSummary,
+  analysisOnItsWay = false,
 }: SessionOverviewTabProps) {
   const [transcriptOpen, setTranscriptOpen] = useState(false)
   const isCoaching = isCoachingCall(callType)
@@ -525,22 +528,40 @@ export function SessionOverviewTab({
           <Card className="border-dashed border-2 border-app-border">
             <CardContent className="py-16 text-center">
               <div className="w-12 h-12 bg-app-surface rounded-xl flex items-center justify-center mx-auto mb-4">
-                <Sparkles className="h-6 w-6 text-app-secondary" />
+                {analysisOnItsWay ? (
+                  <Loader2 className="h-6 w-6 text-app-secondary animate-spin" />
+                ) : (
+                  <Sparkles className="h-6 w-6 text-app-secondary" />
+                )}
               </div>
-              <h3 className="text-base font-semibold text-app-primary mb-2">
-                No Analysis Yet
-              </h3>
-              <p className="text-sm text-app-secondary max-w-sm mx-auto mb-4">
-                Generate AI analysis to see session insights, action items, and
-                recommendations.
-              </p>
-              <Button
-                onClick={onViewAnalysis}
-                className="bg-app-primary hover:bg-app-primary/90"
-              >
-                <Sparkles className="h-4 w-4 mr-2" />
-                Generate Analysis
-              </Button>
+              {analysisOnItsWay ? (
+                <div data-testid="overview-analysis-on-its-way">
+                  <h3 className="text-base font-semibold text-app-primary mb-2">
+                    Analysis is on its way
+                  </h3>
+                  <p className="text-sm text-app-secondary max-w-sm mx-auto">
+                    Sidekick is analysing this session. It appears here by
+                    itself, usually within a few minutes. No need to refresh.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <h3 className="text-base font-semibold text-app-primary mb-2">
+                    No Analysis Yet
+                  </h3>
+                  <p className="text-sm text-app-secondary max-w-sm mx-auto mb-4">
+                    Generate AI analysis to see session insights, action items,
+                    and recommendations.
+                  </p>
+                  <Button
+                    onClick={onViewAnalysis}
+                    className="bg-app-primary hover:bg-app-primary/90"
+                  >
+                    <Sparkles className="h-4 w-4 mr-2" />
+                    Generate Analysis
+                  </Button>
+                </>
+              )}
             </CardContent>
           </Card>
         )}
