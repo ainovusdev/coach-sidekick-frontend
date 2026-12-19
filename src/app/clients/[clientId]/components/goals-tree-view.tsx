@@ -49,6 +49,7 @@ import {
   Eye,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { formatDateOnly, isDateOnlyOverdue } from '@/lib/date-utils'
 import {
   assigneeKindOf,
   isAssignedTo,
@@ -98,6 +99,12 @@ interface GoalsTreeViewProps {
   onDetailOpenChange?: (open: boolean) => void
 }
 
+/** A date-only value's year against the current one (no Date parsing: the
+ * API sends `YYYY-MM-DD…`, and parsing it would shift the day by time zone). */
+function isSameYearAsToday(dateString: string): boolean {
+  return dateString.slice(0, 4) === String(new Date().getFullYear())
+}
+
 interface TreeNodeProps {
   type: 'goal' | 'outcome' | 'sprint'
   data: any
@@ -128,6 +135,14 @@ function TreeNode({
   const hasChildren = !!children
   const indent = level * 16
   const isCompleted = data.status === 'completed'
+
+  // By When on the row: a vision's or outcome's due date, a sprint's end.
+  // These are calendar dates, so they go through the date-only helpers.
+  const dueDate: string | null | undefined =
+    type === 'sprint' ? data.end_date : data.target_date
+  const isClosed = ['completed', 'cancelled', 'abandoned'].includes(data.status)
+  const isOverdue = !!dueDate && !isClosed && isDateOnlyOverdue(dueDate)
+  const dueLabel = type === 'sprint' ? 'Ends' : 'Due'
 
   const getIcon = () => {
     switch (type) {
@@ -216,6 +231,28 @@ function TreeNode({
         >
           {data.title}
         </span>
+
+        {/* By When */}
+        {dueDate && (
+          <span
+            className={cn(
+              'flex-shrink-0 mt-0.5 whitespace-nowrap text-[11px] tabular-nums',
+              isOverdue
+                ? 'text-vermillion font-medium'
+                : isCompleted
+                  ? 'text-ink-4'
+                  : 'text-ink-3',
+            )}
+            title={`${isOverdue ? 'Overdue: ' : ''}${dueLabel} ${formatDateOnly(dueDate)}`}
+            data-testid="tree-node-date"
+            data-overdue={isOverdue}
+          >
+            {formatDateOnly(
+              dueDate,
+              isSameYearAsToday(dueDate) ? 'MMM d' : 'MMM d, yyyy',
+            )}
+          </span>
+        )}
 
         {/* Status Indicator (Green dot for active) */}
         {data.status === 'active' && (
