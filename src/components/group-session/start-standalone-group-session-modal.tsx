@@ -173,7 +173,16 @@ export function StartStandaloneGroupSessionModal({
               placeholder="https://zoom.us/j/..."
               value={meetingUrl}
               onChange={e => setMeetingUrl(e.target.value)}
+              aria-describedby="standalone-meetingUrl-hint"
             />
+            <p
+              id="standalone-meetingUrl-hint"
+              className="mt-1 text-xs text-ink-3"
+            >
+              {meetingUrl.trim()
+                ? 'Sidekick joins this link and records the session.'
+                : 'Without a link nothing records the call. The session waits for you to upload the recording.'}
+            </p>
           </div>
 
           <div>
