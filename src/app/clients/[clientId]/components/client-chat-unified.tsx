@@ -374,9 +374,6 @@ export function ClientChatUnified({
                       {selectedProvider === 'openai' && (
                         <Brain className="h-3.5 w-3.5 mr-1.5 text-ink-3 " />
                       )}
-                      {selectedProvider === 'gemini' && (
-                        <Sparkles className="h-3.5 w-3.5 mr-1.5 text-ink-3 " />
-                      )}
                       {selectedProvider === 'claude' && (
                         <Zap className="h-3.5 w-3.5 mr-1.5 text-ink-3 " />
                       )}

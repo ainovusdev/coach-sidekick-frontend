@@ -53,7 +53,7 @@ class ChatService {
     clientId: string,
     question: string,
     conversationHistory?: ChatMessage[],
-    provider?: 'openai' | 'gemini' | 'claude',
+    provider?: 'openai' | 'claude',
   ): Promise<ChatResponse> {
     try {
       const response = await axios.post<ChatResponse>(

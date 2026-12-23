@@ -16,9 +16,11 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { Badge } from '@/components/ui/badge'
-import { Brain, Sparkles, Zap, Info } from 'lucide-react'
+import { Brain, Zap, Info } from 'lucide-react'
 
-export type AIProvider = 'openai' | 'gemini' | 'claude'
+// Gemini was removed 2026-12-23: its Google project has no billing account,
+// and unpaid Gemini API use lets Google use the content. The backend rejects it too.
+export type AIProvider = 'openai' | 'claude'
 
 interface AIProviderInfo {
   id: AIProvider
@@ -37,13 +39,6 @@ const providers: AIProviderInfo[] = [
     description: 'Fast GPT-6 answers',
     models: ['gpt-6-luna'],
     badge: 'Default',
-  },
-  {
-    id: 'gemini',
-    name: 'Google Gemini',
-    icon: <Sparkles className="h-4 w-4" />,
-    description: "Google's latest multimodal AI",
-    models: ['gemini-2.5-flash'],
   },
   {
     id: 'claude',
