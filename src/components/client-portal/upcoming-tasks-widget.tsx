@@ -2,12 +2,15 @@
 
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
+import { useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import {
   Target,
   ArrowRight,
   AlertCircle,
+  CheckCircle2,
   Circle,
   PlayCircle,
   ChevronDown,
@@ -17,13 +20,16 @@ import { cn } from '@/lib/utils'
 import { formatDateOnly, isPastDate } from '@/lib/date-utils'
 import { useAuth } from '@/contexts/auth-context'
 import { useCommitments } from '@/hooks/queries/use-commitments'
+import { useConfetti } from '@/hooks/use-confetti'
+import { queryKeys } from '@/lib/query-client'
+import { ClientCommitmentService } from '@/services/client-commitment-service'
 import { isAssignedTo, isClientsOwn } from '@/lib/commitments/assignee'
 import { priorityInfo } from '@/lib/commitments/labels'
 import { TONE_CLASS } from '@/lib/tone'
 import { AssigneeChip } from '@/components/people/assignee-chip'
 import { AutomaticChip } from '@/components/commitments/automatic-chip'
 import { commitmentTypeLabels } from '@/types/commitment'
-import type { Commitment } from '@/types/commitment'
+import type { Commitment, CommitmentStatus } from '@/types/commitment'
 
 interface UpcomingCommitmentsWidgetProps {
   clientId?: string
@@ -49,6 +55,8 @@ export function UpcomingTasksWidget({
   onOpen,
 }: UpcomingCommitmentsWidgetProps) {
   const { userId } = useAuth()
+  const queryClient = useQueryClient()
+  const { fireConfetti } = useConfetti()
   const [showOthers, setShowOthers] = useState(false)
   const { data: commitmentsData } = useCommitments(
     clientId ? { client_id: clientId } : undefined,
@@ -71,6 +79,51 @@ export function UpcomingTasksWidget({
     }
   }, [commitmentsData, userId])
 
+  // Same cache entry the board on this page reads, so both move together.
+  const listKey = queryKeys.commitments.list(
+    clientId ? { client_id: clientId } : undefined,
+  )
+
+  const setStatus = async (commitment: Commitment, next: CommitmentStatus) => {
+    const previous = queryClient.getQueryData(listKey)
+    queryClient.setQueryData(listKey, (old: any) =>
+      old?.commitments
+        ? {
+            ...old,
+            commitments: old.commitments.map((c: Commitment) =>
+              c.id === commitment.id ? { ...c, status: next } : c,
+            ),
+          }
+        : old,
+    )
+    try {
+      await ClientCommitmentService.updateCommitment(commitment.id, {
+        status: next as 'active' | 'in_progress' | 'completed',
+      })
+      queryClient.invalidateQueries({ queryKey: queryKeys.commitments.all })
+      queryClient.invalidateQueries({ queryKey: queryKeys.targets.all })
+      return true
+    } catch (error) {
+      console.error('Error updating commitment:', error)
+      queryClient.setQueryData(listKey, previous)
+      toast.error("Couldn't update that commitment. Nothing was changed.")
+      return false
+    }
+  }
+
+  const complete = async (commitment: Commitment) => {
+    const before = commitment.status
+    if (!(await setStatus(commitment, 'completed'))) return
+    fireConfetti({ intensity: 'medium' })
+    toast.success('Marked complete', {
+      description: commitment.title,
+      action: {
+        label: 'Undo',
+        onClick: () => void setStatus(commitment, before),
+      },
+    })
+  }
+
   return (
     <Card className="border-line" data-testid="portal-your-commitments">
       <CardHeader className="pb-3">
@@ -79,7 +132,9 @@ export function UpcomingTasksWidget({
             <Target className="h-4 w-4 text-ink-3 " />
             Your commitments
           </CardTitle>
-          <Link href="/client-portal/dashboard">
+          {/* The board on this page lists every commitment; a bare
+              /client-portal/dashboard link just reloaded the page. */}
+          <Link href="/client-portal/dashboard#board">
             <Button variant="ghost" size="sm" className="text-xs h-7">
               View all
               <ArrowRight className="h-3 w-3 ml-1" />
@@ -95,7 +150,13 @@ export function UpcomingTasksWidget({
         ) : (
           <div className="space-y-1">
             {mine.map(c => (
-              <Row key={c.id} commitment={c} mine onOpen={onOpen} />
+              <Row
+                key={c.id}
+                commitment={c}
+                mine
+                onOpen={onOpen}
+                onComplete={complete}
+              />
             ))}
           </div>
         )}
@@ -122,7 +183,13 @@ export function UpcomingTasksWidget({
             {showOthers && (
               <div className="mt-1 space-y-1">
                 {others.map(c => (
-                  <Row key={c.id} commitment={c} mine={false} onOpen={onOpen} />
+                  <Row
+                    key={c.id}
+                    commitment={c}
+                    mine={false}
+                    onOpen={onOpen}
+                    onComplete={complete}
+                  />
                 ))}
               </div>
             )}
@@ -133,38 +200,76 @@ export function UpcomingTasksWidget({
   )
 }
 
+/**
+ * One click on the circle completes a commitment. Only where the server says
+ * this viewer may edit the row, and never on the kinds whose completion has
+ * its own rules (automatic rows, personal milestones, timeline events): those
+ * keep a plain icon and are completed from their own panel.
+ */
+function canCompleteInline(commitment: Commitment): boolean {
+  return (
+    commitment.can_edit !== false &&
+    commitment.source !== 'rule' &&
+    !commitment.milestone &&
+    !commitment.timeline_event
+  )
+}
+
 function Row({
   commitment,
   mine,
   onOpen,
+  onComplete,
 }: {
   commitment: Commitment
   mine: boolean
   onOpen?: (commitment: Commitment) => void
+  onComplete?: (commitment: Commitment) => void
 }) {
   const isOverdue =
     !!commitment.target_date && isPastDate(commitment.target_date)
   const priority = priorityInfo(commitment.priority)
-  const Wrapper: 'button' | 'div' = onOpen ? 'button' : 'div'
+  const Main: 'button' | 'div' = onOpen ? 'button' : 'div'
+  const completable = !!onComplete && canCompleteInline(commitment)
+  const statusIcon =
+    commitment.status === 'in_progress' ? (
+      <PlayCircle className="h-4 w-4 text-ds-accent" />
+    ) : (
+      <Circle className="h-4 w-4 text-ink-4" />
+    )
   return (
-    <Wrapper
-      {...(onOpen ? { type: 'button', onClick: () => onOpen(commitment) } : {})}
+    <div
       className={cn(
-        'flex w-full items-start gap-2.5 rounded-md px-1 py-1.5 text-left',
+        'flex w-full items-start gap-1 rounded-md px-0.5',
         onOpen && 'hover:bg-surface-2',
       )}
       data-testid="portal-commitment-row"
       data-mine={mine}
       data-commitment={commitment.id}
     >
-      <div className="flex-shrink-0 mt-0.5">
-        {commitment.status === 'in_progress' ? (
-          <PlayCircle className="h-4 w-4 text-ds-accent" />
-        ) : (
-          <Circle className="h-4 w-4 text-ink-4" />
-        )}
-      </div>
-      <div className="flex-1 min-w-0">
+      {completable ? (
+        <button
+          type="button"
+          onClick={() => onComplete?.(commitment)}
+          aria-label={`Mark "${commitment.title}" complete`}
+          title="Mark complete"
+          className="group/complete mt-1 flex-shrink-0 rounded-full p-1 hover:bg-forest-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          data-testid="portal-commitment-complete"
+        >
+          <span className="group-hover/complete:hidden group-focus-visible/complete:hidden">
+            {statusIcon}
+          </span>
+          <CheckCircle2 className="hidden h-4 w-4 text-forest group-hover/complete:block group-focus-visible/complete:block" />
+        </button>
+      ) : (
+        <div className="mt-1 flex-shrink-0 p-1">{statusIcon}</div>
+      )}
+      <Main
+        {...(onOpen
+          ? { type: 'button', onClick: () => onOpen(commitment) }
+          : {})}
+        className="flex-1 min-w-0 py-1.5 pr-1 text-left"
+      >
         <p
           className={cn(
             'text-sm font-medium truncate',
@@ -201,7 +306,7 @@ function Row({
             </span>
           )}
         </div>
-      </div>
-    </Wrapper>
+      </Main>
+    </div>
   )
 }

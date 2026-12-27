@@ -11,6 +11,11 @@ import { isAssignedTo } from '@/lib/commitments/assignee'
 import { SimpleClient } from '@/services/client-service'
 import { Clock, UserX, ArrowRight, Inbox, CalendarCheck } from 'lucide-react'
 import { isDueToday } from '@/components/commitments/hub/commitment-view'
+import {
+  hasNoRecentSession,
+  noRecentSessionLabel,
+  NO_RECENT_SESSION_HREF,
+} from '@/lib/clients/no-recent-session'
 
 interface AttentionNeededProps {
   clients: SimpleClient[]
@@ -63,15 +68,14 @@ export function AttentionNeeded({ clients }: AttentionNeededProps) {
     ).length
   }, [involvingData, userId])
 
-  const staleClientCount = useMemo(() => {
-    const thirtyDaysAgo = new Date()
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30)
-    return clients.filter(c => {
-      if (c.is_my_client === false) return false
-      if (!c.last_session_date) return false
-      return new Date(c.last_session_date) < thirtyDaysAgo
-    }).length
-  }, [clients])
+  const staleClientCount = useMemo(
+    () =>
+      clients.filter(
+        c =>
+          c.is_my_client !== false && hasNoRecentSession(c.last_session_date),
+      ).length,
+    [clients],
+  )
 
   type AttentionItem = {
     label: string
@@ -118,9 +122,9 @@ export function AttentionNeeded({ clients }: AttentionNeededProps) {
       : null,
     staleClientCount > 0
       ? {
-          label: `${staleClientCount} need${staleClientCount === 1 ? 's' : ''} follow-up`,
+          label: noRecentSessionLabel(staleClientCount),
           icon: UserX,
-          href: '/clients',
+          href: NO_RECENT_SESSION_HREF,
           color:
             'bg-amber-token-bg text-amber-token border-amber-token hover:bg-amber-token-bg ',
           iconColor: 'text-amber-token',

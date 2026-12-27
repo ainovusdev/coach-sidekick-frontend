@@ -2,7 +2,13 @@
 
 import { useState, useMemo } from 'react'
 import { useMyCommitments } from '@/hooks/queries/use-commitments'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import {
+  hasNoRecentSession,
+  noRecentSessionLabel,
+  NO_RECENT_SESSION_HREF,
+} from '@/lib/clients/no-recent-session'
 import PageLayout from '@/components/layout/page-layout'
 import { CoachRoute } from '@/components/auth/coach-route'
 import { usePermissions } from '@/contexts/permission-context'
@@ -87,13 +93,9 @@ export default function CoachDashboard() {
         new Date(c.target_date) < now,
     ).length
 
-    const thirtyDaysAgo = new Date()
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30)
-    const staleClientCount = clients.filter(c => {
-      if (c.is_my_client === false) return false
-      if (!c.last_session_date) return false
-      return new Date(c.last_session_date) < thirtyDaysAgo
-    }).length
+    const staleClientCount = clients.filter(
+      c => c.is_my_client !== false && hasNoRecentSession(c.last_session_date),
+    ).length
 
     return { overdueCount, staleClientCount }
   }, [myCommitmentsData, clients])
@@ -278,11 +280,12 @@ export default function CoachDashboard() {
                   )}
                   {overdueCount > 0 && staleClientCount > 0 && ' and '}
                   {staleClientCount > 0 && (
-                    <span>
-                      {staleClientCount} client
-                      {staleClientCount !== 1 && 's'} need
-                      {staleClientCount === 1 && 's'} follow-up
-                    </span>
+                    <Link
+                      href={NO_RECENT_SESSION_HREF}
+                      className="underline decoration-line underline-offset-4 hover:text-ink"
+                    >
+                      {noRecentSessionLabel(staleClientCount)}
+                    </Link>
                   )}
                 </>
               ) : (

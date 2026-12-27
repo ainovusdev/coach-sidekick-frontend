@@ -1,10 +1,12 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Client } from '@/types/meeting'
+import { useCalendarConnection } from '@/hooks/queries/use-calendar'
 import {
   ClientService,
   type ClientEmailLookup,
@@ -63,6 +65,17 @@ export default function ClientModal({
   })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [isLoading, setIsLoading] = useState(false)
+
+  // The account-level switch in Settings → Integrations decides for sessions
+  // that come from the coach's calendar, whatever this client's switch says.
+  // It is the signed-in coach's setting, so it only explains anything for
+  // their own clients.
+  const ownClient = mode === 'create' || client?.is_my_client !== false
+  const { data: calendar } = useCalendarConnection(isOpen && ownClient)
+  const accountSwitchOff =
+    ownClient &&
+    calendar?.connected === true &&
+    calendar.auto_send_questionnaire === false
   // Real-time recognition of an email that already belongs to a person.
   const [lookup, setLookup] = useState<ClientEmailLookup | null>(null)
 
@@ -420,6 +433,30 @@ export default function ClientModal({
                   disabled={isLoading}
                 />
               </div>
+
+              {formData.autoSendQuestionnaire && accountSwitchOff && (
+                <div
+                  role="note"
+                  data-testid="questionnaire-account-off"
+                  className="rounded-lg border border-amber-token bg-amber-token-bg px-4 py-3 text-xs text-ink-2"
+                >
+                  <p className="font-medium text-amber-token">
+                    Sessions from your calendar won&apos;t send this
+                  </p>
+                  <p className="mt-1">
+                    Your account setting &ldquo;Auto-send pre-session
+                    questionnaire&rdquo; is off, and it decides for every
+                    session that comes from your calendar. Sessions you schedule
+                    in Sidekick still send it.{' '}
+                    <Link
+                      href="/settings?tab=profile#integrations"
+                      className="font-medium text-ink underline underline-offset-2"
+                    >
+                      Open Settings → Integrations
+                    </Link>
+                  </p>
+                </div>
+              )}
 
               {formData.autoSendQuestionnaire && (
                 <div>

@@ -14,7 +14,14 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { toast } from 'sonner' // NEW: Use Sonner instead of custom hook
-import { Send, Mail, CheckCircle, AlertCircle } from 'lucide-react'
+import { Send, Mail, CheckCircle, AlertCircle, Link2 } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useClientPortalLink } from '@/hooks/queries/use-clients'
+import { queryKeys } from '@/lib/query-client'
+import {
+  copyPortalLink,
+  portalLinkLabel,
+} from '@/components/clients/copy-portal-link'
 
 interface ClientInvitationModalProps {
   isOpen: boolean
@@ -41,6 +48,28 @@ export function ClientInvitationModal({
   const [error, setError] = useState('')
   const [invitationType, setInvitationType] = useState<string>('')
   const [responseMessage, setResponseMessage] = useState('')
+
+  // The same link the email carries, for when the email does not arrive
+  // (spam, company firewalls). Offered while an invitation is open: when the
+  // dialog opens on one already sent, and right after sending a new one.
+  const queryClient = useQueryClient()
+  const { data: portalLink } = useClientPortalLink(
+    clientId,
+    isOpen && (invitationStatus === 'invited' || invitationSent),
+  )
+  const copyLinkLabel =
+    portalLink?.kind === 'signup' ? portalLinkLabel(portalLink) : null
+  const copyLinkButton = copyLinkLabel ? (
+    <Button
+      type="button"
+      variant="outline"
+      data-testid="invite-copy-link"
+      onClick={() => copyPortalLink(portalLink, clientName)}
+    >
+      <Link2 className="mr-2 h-4 w-4" />
+      {copyLinkLabel}
+    </Button>
+  ) : null
 
   const handleSendInvitation = async () => {
     if (!email) {
@@ -110,6 +139,10 @@ export function ClientInvitationModal({
       }
 
       setInvitationSent(true)
+      // A new invitation means a new link.
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.clients.portalLink(clientId),
+      })
 
       // Show success toast based on type
       const isAccessInvitation = data.type === 'access_invitation_sent'
@@ -201,6 +234,18 @@ export function ClientInvitationModal({
                   <AlertCircle className="h-4 w-4" />
                   <AlertDescription>{error}</AlertDescription>
                 </Alert>
+              )}
+
+              {copyLinkButton && (
+                <div className="rounded-lg border border-line bg-surface-2 p-3">
+                  <p className="text-xs text-ink-3 mb-2">
+                    An invitation is already open
+                    {portalLink?.email ? ` for ${portalLink.email}` : ''}. If
+                    the email did not arrive, copy its link and send it to{' '}
+                    {clientName} yourself.
+                  </p>
+                  {copyLinkButton}
+                </div>
               )}
 
               <Alert>
@@ -323,7 +368,8 @@ export function ClientInvitationModal({
                 )}
               </div>
 
-              <div className="mt-6 flex justify-center">
+              <div className="mt-6 flex flex-wrap justify-center gap-2">
+                {copyLinkButton}
                 <Button
                   variant="outline"
                   onClick={handleClose}

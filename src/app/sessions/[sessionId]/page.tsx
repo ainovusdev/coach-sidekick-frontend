@@ -58,6 +58,13 @@ import { PreSessionResponses } from './components/pre-session-responses'
 import { CommitmentCreatePanel } from '@/components/commitments/commitment-create-panel'
 import { CommitmentDetailPanel } from '@/components/commitments/commitment-detail-panel'
 import { toast } from 'sonner'
+import { clientRecordingUrl } from '@/lib/client-recording-link'
+import {
+  ANALYSIS_POLL_MAX_MS,
+  ANALYSIS_POLL_MS,
+  isRealAnalysis,
+  pipelineGraceUntil,
+} from '@/lib/analysis-arrival'
 import { useSessionDetails } from '@/hooks/queries/use-session-details'
 import { useCommitments } from '@/hooks/queries/use-commitments'
 import { useQueryClient } from '@tanstack/react-query'
@@ -295,6 +302,8 @@ export default function SessionDetailsPage({
   const [showUploaderForScheduled, setShowUploaderForScheduled] =
     useState(false)
 
+  const sessionHasTranscript = (sessionData?.transcript?.length ?? 0) > 0
+
   // Auto-trigger analysis
   React.useEffect(() => {
     const loadAndAutoTriggerAnalysis = async () => {
@@ -324,14 +333,23 @@ export default function SessionDetailsPage({
         const isSessionComplete =
           sessionData.session.status === 'completed' ||
           sessionData.session.transcription_status === 'completed'
-        const hasRealAnalysis =
-          !!existingAnalysis &&
-          (!!existingAnalysis.insights ||
-            !!existingAnalysis.coaching?.analysis_version)
+        const hasRealAnalysis = isRealAnalysis(existingAnalysis)
         const needsAnalysis =
           isCoachingCall(sessionData.session.call_type) && !hasRealAnalysis
+        // 6. The session did not just end. Then the backend is still running
+        //    its own analysis, and starting another here would run it twice;
+        //    the effect below waits for that one and steps in if it never
+        //    arrives.
+        const backendStillAnalysing =
+          pipelineGraceUntil(sessionData.session.ended_at) !== null
 
-        if (hasTranscripts && isSessionComplete && needsAnalysis && !isViewer) {
+        if (
+          hasTranscripts &&
+          isSessionComplete &&
+          needsAnalysis &&
+          !isViewer &&
+          !backendStillAnalysing
+        ) {
           setAutoTriggered(true)
           setLoadingAnalysis(false) // Stop loading before triggering
           // Trigger analysis automatically
@@ -349,6 +367,79 @@ export default function SessionDetailsPage({
   }, [
     sessionData?.session?.id,
     sessionData?.session?.call_type,
+    // The page stays open while an upload finishes or a call wraps up: look
+    // again when the session becomes complete or its transcript appears,
+    // instead of only on the first load.
+    sessionData?.session?.status,
+    sessionData?.session?.transcription_status,
+    sessionHasTranscript,
+    autoTriggered,
+    isViewer,
+  ])
+
+  // A finished coaching session with a transcript and no analysis yet: the
+  // backend is producing one (or a run failed). Look for it every 20 s so the
+  // Analysis tab fills in by itself. Viewers get this too; they just never
+  // start a run.
+  const analysisSession = sessionData?.session
+  const awaitingAnalysis =
+    !!analysisSession?.id &&
+    isCoachingCall(analysisSession.call_type) &&
+    (analysisSession.status === 'completed' ||
+      analysisSession.transcription_status === 'completed') &&
+    sessionHasTranscript &&
+    !isRealAnalysis(analysisData) &&
+    !analyzing &&
+    !loadingAnalysis
+  const analysisEndedAt = analysisSession?.ended_at
+  // Bumped on every look so "the backend is still analysing" is re-read.
+  const [, setAnalysisPollTick] = useState(0)
+  const backendAnalysing =
+    awaitingAnalysis && pipelineGraceUntil(analysisEndedAt) !== null
+
+  React.useEffect(() => {
+    if (!awaitingAnalysis || !analysisSession?.id) return
+    const sessionId = analysisSession.id
+    const startedAt = Date.now()
+    // Only a session that had just ended is given to the backend first.
+    const hadGrace = pipelineGraceUntil(analysisEndedAt) !== null
+    let cancelled = false
+    const timer = setInterval(async () => {
+      if (document.hidden) return
+      if (Date.now() - startedAt > ANALYSIS_POLL_MAX_MS) {
+        clearInterval(timer)
+        return
+      }
+      const latest = await AnalysisService.getAnalysis(sessionId, {
+        quiet: true,
+      })
+      if (cancelled) return
+      if (isRealAnalysis(latest)) {
+        setAnalysisData(latest)
+        return
+      }
+      setAnalysisPollTick(n => n + 1)
+      // The backend's run never arrived: do what the page would have done on
+      // load, once.
+      if (
+        hadGrace &&
+        !isViewer &&
+        !autoTriggered &&
+        pipelineGraceUntil(analysisEndedAt) === null
+      ) {
+        setAutoTriggered(true)
+        triggerAnalysisWithProgress()
+      }
+    }, ANALYSIS_POLL_MS)
+    return () => {
+      cancelled = true
+      clearInterval(timer)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    awaitingAnalysis,
+    analysisSession?.id,
+    analysisEndedAt,
     autoTriggered,
     isViewer,
   ])
@@ -418,6 +509,23 @@ export default function SessionDetailsPage({
       setDeleting(false)
       setShowDeleteDialog(false)
     }
+  }
+
+  // Copy the link that opens this session's recording in the client's portal.
+  const handleCopyClientLink = async () => {
+    try {
+      await navigator.clipboard.writeText(
+        clientRecordingUrl(resolvedParams.sessionId),
+      )
+    } catch {
+      // Clipboard API is unavailable over plain http and in some embedded views.
+      toast.error('Could not copy the link')
+      return
+    }
+    toast.success('Client link copied', {
+      description:
+        'It opens the recording in their portal after they sign in. Only a client on this session can open it.',
+    })
   }
 
   // Download transcript handler
@@ -677,6 +785,15 @@ export default function SessionDetailsPage({
             sendingEmail={sendingEmail}
             onDownloadTranscript={
               !isViewer && hasTranscripts ? handleDownloadTranscript : undefined
+            }
+            onCopyClientLink={
+              // Only when there is a recording for the client to open, and a
+              // client (or group of them) the session belongs to.
+              !isViewer &&
+              session.video_url &&
+              (clientId || session.is_group_session)
+                ? handleCopyClientLink
+                : undefined
             }
           />
 
@@ -961,6 +1078,7 @@ export default function SessionDetailsPage({
                       }
                       isViewer={isViewer}
                       onViewAnalysis={() => setActiveTab('analysis')}
+                      analysisOnItsWay={backendAnalysing}
                       onRefreshCommitments={refreshCommitments}
                       isGroupSession={isGroupSession}
                       selectedClientId={selectedClientId}
@@ -995,6 +1113,28 @@ export default function SessionDetailsPage({
                           </div>
                           <p className="text-sm text-app-secondary">
                             Loading analysis...
+                          </p>
+                        </CardContent>
+                      </Card>
+                    ) : backendAnalysing ? (
+                      // Checked before the analysis itself on purpose: a row
+                      // that only holds the wins placeholder is not an
+                      // analysis, and rendering it looked like an empty result.
+                      <Card
+                        className="border-dashed border-2 border-app-border"
+                        data-testid="analysis-on-its-way"
+                      >
+                        <CardContent className="py-16 text-center">
+                          <div className="w-12 h-12 bg-app-surface rounded-xl flex items-center justify-center mx-auto mb-4">
+                            <Loader2 className="h-6 w-6 text-app-secondary animate-spin" />
+                          </div>
+                          <h3 className="text-base font-semibold text-app-primary mb-2">
+                            Analysis is on its way
+                          </h3>
+                          <p className="text-sm text-app-secondary max-w-sm mx-auto">
+                            Sidekick is analysing this session. It appears here
+                            by itself, usually within a few minutes. No need to
+                            refresh.
                           </p>
                         </CardContent>
                       </Card>

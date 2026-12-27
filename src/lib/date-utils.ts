@@ -194,6 +194,24 @@ export function formatDateOnly(
 }
 
 /**
+ * Whether a calendar-date value (a due date, a sprint end) is before today.
+ * The day it names is compared with the viewer's own today, so something due
+ * today is not overdue. `isPastDate` is wrong for these: it reads the value
+ * as midnight UTC, which is already "past" for the whole of that day.
+ */
+export function isDateOnlyOverdue(
+  dateString: string | null | undefined,
+): boolean {
+  const date = parseDate(dateString)
+  if (!date) return false
+  const due = toUTCLocal(date)
+  due.setHours(0, 0, 0, 0)
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  return due.getTime() < today.getTime()
+}
+
+/**
  * Create a UTC ISO string for the current time.
  * Use this when creating optimistic updates.
  *

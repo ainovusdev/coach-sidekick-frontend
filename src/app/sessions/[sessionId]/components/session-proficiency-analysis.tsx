@@ -13,6 +13,12 @@ import {
   isScoredProficiency,
 } from '@/config/proficiency-rubric'
 import { RungLadder, rungTone } from '@/components/proficiency/rung-ladder'
+import {
+  ScoreScaleTooltip,
+  criterionScoreLines,
+  scaleLines,
+  type RubricScale,
+} from '@/components/proficiency/score-scale-tooltip'
 import type {
   ProficiencyResult,
   ProficiencyCriterionScore,
@@ -27,11 +33,13 @@ function CriterionRow({
   Icon,
   data,
   anchors,
+  scale,
 }: {
   label: string
   Icon: React.ComponentType<{ className?: string }>
   data: ProficiencyCriterionScore
   anchors: Record<number, string>
+  scale: RubricScale
 }) {
   const tone = rungTone(data.rung)
   return (
@@ -45,9 +53,12 @@ function CriterionRow({
           <Badge variant="secondary" className={tone.badge}>
             {RUNG_NAMES[data.rung]}
           </Badge>
-          <span className={`text-sm font-semibold tabular-nums ${tone.text}`}>
+          <ScoreScaleTooltip
+            lines={criterionScoreLines(data.rung, data.score, scale)}
+            className={`text-sm font-semibold tabular-nums ${tone.text}`}
+          >
             {fmtScore(data.score)}
-          </span>
+          </ScoreScaleTooltip>
         </div>
       </div>
 
@@ -86,6 +97,7 @@ export function SessionProficiencyAnalysis({ proficiency }: Props) {
   }
 
   const isTrainee = proficiency.rubric_type === 'trainee'
+  const scale: RubricScale = isTrainee ? 'trainee' : 'graduate'
   const overallTone =
     proficiency.overall >= PROFICIENT_RUNG ? 'text-forest' : 'text-amber-token'
 
@@ -110,9 +122,15 @@ export function SessionProficiencyAnalysis({ proficiency }: Props) {
           </div>
           <div className="text-right">
             <div className="text-[11px] text-ink-4">Overall</div>
-            <div className={`text-xl font-bold tabular-nums ${overallTone}`}>
+            <ScoreScaleTooltip
+              lines={[
+                `Overall is the average of the eight scores below, on the ${scale} scale.`,
+                ...scaleLines([scale]),
+              ]}
+              className={`block text-xl font-bold tabular-nums ${overallTone}`}
+            >
               {fmtScore(proficiency.overall)}
-            </div>
+            </ScoreScaleTooltip>
           </div>
         </div>
       </CardHeader>
@@ -129,6 +147,7 @@ export function SessionProficiencyAnalysis({ proficiency }: Props) {
                 Icon={c.icon}
                 data={data}
                 anchors={c.anchors}
+                scale={scale}
               />
             )
           })}

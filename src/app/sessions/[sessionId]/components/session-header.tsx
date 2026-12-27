@@ -24,6 +24,7 @@ import {
   Loader2,
   Pencil,
   Download,
+  Link2,
   MoreHorizontal,
   Users,
 } from 'lucide-react'
@@ -52,6 +53,8 @@ interface SessionHeaderProps {
   onSendEmail?: () => void
   sendingEmail?: boolean
   onDownloadTranscript?: () => void
+  /** Copy the portal link that opens this session's recording for the client. */
+  onCopyClientLink?: () => void
 }
 
 function getStatusDot(status: string) {
@@ -80,12 +83,14 @@ export default function SessionHeader({
   onSendEmail,
   sendingEmail = false,
   onDownloadTranscript,
+  onCopyClientLink,
 }: SessionHeaderProps) {
   const [showEditModal, setShowEditModal] = useState(false)
   const sessionDate = session.started_at || session.created_at
   const defaultTitle = `Session - ${formatDate(sessionDate)}`
 
-  const hasActions = onDelete || onSendEmail || onDownloadTranscript
+  const hasActions =
+    onDelete || onSendEmail || onDownloadTranscript || onCopyClientLink
   // onDelete is only passed to the session's owner (not viewers), the same
   // gate as "Edit Session".
   const callType = onDelete ? (
@@ -207,6 +212,15 @@ export default function SessionHeader({
                       <DropdownMenuItem onClick={onDownloadTranscript}>
                         <Download className="h-4 w-4 mr-2" />
                         Download Transcript
+                      </DropdownMenuItem>
+                    )}
+                    {onCopyClientLink && (
+                      <DropdownMenuItem
+                        onClick={onCopyClientLink}
+                        data-testid="copy-client-recording-link"
+                      >
+                        <Link2 className="h-4 w-4 mr-2" />
+                        Copy Client Link
                       </DropdownMenuItem>
                     )}
                     {onDelete && (

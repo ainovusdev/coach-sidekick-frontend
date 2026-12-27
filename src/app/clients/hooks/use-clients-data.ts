@@ -1,11 +1,20 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { useClients } from '@/hooks/queries/use-clients'
 import { useCoaches } from '@/hooks/queries/use-coaches'
 import { Client } from '@/types/meeting'
 import type { ClientArchiveView } from '@/services/client-service'
+import {
+  hasNoRecentSession,
+  NO_RECENT_SESSION_PARAM,
+} from '@/lib/clients/no-recent-session'
 
-export type StatusFilter = 'all' | 'active' | 'invited' | 'not_invited'
-export type SortBy = 'name' | 'recent' | 'sessions'
+export type StatusFilter =
+  | 'all'
+  | 'active'
+  | 'invited'
+  | 'not_invited'
+  | 'no_recent_session'
+export type SortBy = 'name' | 'recent' | 'oldest' | 'sessions'
 
 /**
  * Custom hook for clients page data management
@@ -20,6 +29,19 @@ export function useClientsData() {
   // Active vs archived is a server-side slice; the filters below run within it.
   const [archiveView, setArchiveView] =
     useState<Extract<ClientArchiveView, 'active' | 'archived'>>('active')
+
+  // The dashboard's "N clients with no session in 30+ days" chip lands here
+  // with `?filter=no-recent-session`: show those clients, longest wait first.
+  // Read once on mount (not `useSearchParams`, which would need a Suspense
+  // boundary around the whole page) and then leave the controls to the coach.
+  useEffect(() => {
+    const filter = new URLSearchParams(window.location.search).get('filter')
+    if (filter === NO_RECENT_SESSION_PARAM) {
+      setStatusFilter('no_recent_session')
+      setSortBy('oldest')
+      setArchiveView('active')
+    }
+  }, [])
 
   // Data fetching via TanStack Query
   const {
@@ -63,6 +85,17 @@ export function useClientsData() {
         return a.name.localeCompare(b.name)
       case 'sessions':
         return (statsB?.total_sessions || 0) - (statsA?.total_sessions || 0)
+      case 'oldest': {
+        // Longest since the last session first; never-met clients last.
+        const oldA = statsA?.last_session_date
+          ? new Date(statsA.last_session_date).getTime()
+          : Number.POSITIVE_INFINITY
+        const oldB = statsB?.last_session_date
+          ? new Date(statsB.last_session_date).getTime()
+          : Number.POSITIVE_INFINITY
+        if (oldA === oldB) return a.name.localeCompare(b.name)
+        return oldA - oldB
+      }
       case 'recent':
       default:
         const dateA = statsA?.last_session_date
@@ -94,6 +127,13 @@ export function useClientsData() {
           matchesStatus =
             client.invitation_status === 'not_invited' ||
             !client.invitation_status
+        } else if (statusFilter === 'no_recent_session') {
+          // The dashboard counts the coach's own clients only, so this does too.
+          matchesStatus =
+            client.is_my_client !== false &&
+            hasNoRecentSession(
+              client.client_session_stats?.[0]?.last_session_date,
+            )
         }
 
         // Coach filter (filter by coach who owns/assigned the client)

@@ -7,7 +7,7 @@
  * handlers (see plan: no inline editing).
  */
 
-import { Target, Zap } from 'lucide-react'
+import { Calendar, Target, Zap } from 'lucide-react'
 import { Progress } from '@/components/ui/progress'
 import {
   DetailSidePanel,
@@ -22,11 +22,13 @@ import {
 import { CommentThread } from '@/components/comments/comment-thread'
 import { formatDateOnly } from '@/lib/date-utils'
 import type { Goal } from '@/services/goal-service'
-import type { Target as OutcomeTarget } from '@/types/sprint'
+import type { Sprint, Target as OutcomeTarget } from '@/types/sprint'
 
 interface VisionDetailPanelProps {
   goal: Goal
   linkedOutcomes: OutcomeTarget[]
+  /** The sprints this vision's outcomes are in. */
+  linkedSprints: Sprint[]
   commitments: any[]
   onClose: () => void
   onEdit?: () => void
@@ -39,6 +41,7 @@ interface VisionDetailPanelProps {
 export function VisionDetailPanel({
   goal,
   linkedOutcomes,
+  linkedSprints,
   commitments,
   onClose,
   onEdit,
@@ -96,6 +99,26 @@ export function VisionDetailPanel({
                 icon={<Zap className="h-4 w-4 text-ds-accent" />}
                 title={outcome.title}
                 status={outcome.status}
+              />
+            ))}
+          </div>
+        )}
+      </DetailSection>
+
+      <DetailSection title={`Sprints (${linkedSprints.length})`}>
+        {linkedSprints.length === 0 ? (
+          <EmptyHint>
+            No sprints yet. A sprint shows here once one of this vision&apos;s
+            outcomes is in it.
+          </EmptyHint>
+        ) : (
+          <div className="space-y-1.5">
+            {linkedSprints.map(sprint => (
+              <LinkedItem
+                key={sprint.id}
+                icon={<Calendar className="h-4 w-4 text-forest" />}
+                title={sprint.title}
+                status={sprint.status}
               />
             ))}
           </div>

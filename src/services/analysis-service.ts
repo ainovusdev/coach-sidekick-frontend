@@ -224,10 +224,15 @@ export class AnalysisService {
    */
   static async getAnalysis(
     sessionId: string,
+    // `quiet` for background polling: a failed read must not raise a toast
+    // every few seconds.
+    options?: { quiet?: boolean },
   ): Promise<FullAnalysisResponse | null> {
     try {
       const response = await ApiClient.get(
         `${BACKEND_URL}/analysis/${sessionId}/analysis`,
+        undefined,
+        options,
       )
       return response
     } catch {

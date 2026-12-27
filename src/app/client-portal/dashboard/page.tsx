@@ -443,7 +443,7 @@ export default function ClientDashboard() {
 
       {/* Vision & Progress Board - Full Width */}
       {clientId && (
-        <div className="mb-8">
+        <div id="board" className="mb-8 scroll-mt-24">
           <GoalsTreeView
             clientId={clientId}
             clientName={dashboardData?.client_info?.name}

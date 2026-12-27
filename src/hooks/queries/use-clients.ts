@@ -92,6 +92,28 @@ export function useClient(
 }
 
 /**
+ * The portal link a coach can copy for a client (sign-in page, or the open
+ * invitation's own link). Fetched ahead of the click so copying stays inside
+ * the click itself, which Safari requires for clipboard writes.
+ *
+ * The key sits under the client's detail key, so anything that refreshes the
+ * client (invite sent, invite cancelled) refreshes the link too.
+ */
+export function useClientPortalLink(
+  clientId: string | undefined,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.clients.portalLink(clientId!),
+    queryFn: () => ClientService.getPortalLink(clientId!),
+    enabled: !!clientId && enabled,
+    // An invitation link is short-lived and replaced on re-invite.
+    staleTime: 30 * 1000,
+    retry: false,
+  })
+}
+
+/**
  * Hook to fetch all sessions for a specific client
  *
  * Features:

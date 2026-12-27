@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
@@ -22,6 +23,9 @@ import { useCommitments } from '@/hooks/queries/use-commitments'
 import { ClientSessionOverview } from './components/client-session-overview'
 import { ClientSessionAnalysis } from './components/client-session-analysis'
 import { VideoPlayer } from '@/components/sessions/video-player'
+import { RECORDING_TAB } from '@/lib/client-recording-link'
+
+const TABS = ['overview', 'analysis', RECORDING_TAB]
 
 export default function ClientSessionDetailPage() {
   const params = useParams()
@@ -42,6 +46,15 @@ export default function ClientSessionDetailPage() {
   const allCommitments = commitmentData?.commitments ?? []
   const structuredCommitments = allCommitments.filter(c => c.status !== 'draft')
   const draftCommitments = allCommitments.filter(c => c.status === 'draft')
+
+  // `?tab=recording` opens the Recording tab: the link a coach sends, and the
+  // button in the session summary email. Read from the URL once on mount (no
+  // useSearchParams, so no Suspense boundary is needed).
+  const [tab, setTab] = useState('overview')
+  useEffect(() => {
+    const asked = new URLSearchParams(window.location.search).get('tab')
+    if (asked && TABS.includes(asked)) setTab(asked)
+  }, [])
 
   if (isLoading) {
     return (
@@ -82,6 +95,13 @@ export default function ClientSessionDetailPage() {
   const session = sessionData.session
   const hasInsights = sessionData.insights != null
   const hasRecording = !!session.video_url || !!session.video_unavailable
+  // A tab that is not there (no recording, insights not ready) falls back to
+  // the overview instead of showing an empty panel.
+  const activeTab =
+    (tab === RECORDING_TAB && !hasRecording) ||
+    (tab === 'analysis' && !hasInsights)
+      ? 'overview'
+      : tab
   const sentimentScore = sessionData.insights?.sentiment?.score
   const sentimentLabel = sessionData.insights?.sentiment?.overall
 
@@ -195,7 +215,7 @@ export default function ClientSessionDetailPage() {
         )}
 
       {/* Tabs */}
-      <Tabs defaultValue="overview" className="w-full">
+      <Tabs value={activeTab} onValueChange={setTab} className="w-full">
         <TabsList className="mb-6 bg-surface-2 border border-line">
           <TabsTrigger value="overview" className="gap-2 text-[13px]">
             <LayoutList className="h-3.5 w-3.5" />

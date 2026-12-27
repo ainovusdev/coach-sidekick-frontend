@@ -51,6 +51,11 @@ import {
   type ProficiencyCriterionKey,
 } from '@/config/proficiency-rubric'
 import { RungLadder } from '@/components/proficiency/rung-ladder'
+import {
+  ScoreScaleTooltip,
+  scaleLines,
+  type RubricScale,
+} from '@/components/proficiency/score-scale-tooltip'
 import type { ProficiencyTrendPoint } from '@/services/analysis-service'
 import { useProficiencyTrend } from '@/hooks/queries/use-proficiency-trend'
 import { cn } from '@/lib/utils'
@@ -367,6 +372,10 @@ export function ProficiencyTrendCard() {
       : `Group: ${names.length} clients`
   }
 
+  // Trainee first: a coach on both scales was a trainee first.
+  const scales = (['trainee', 'graduate'] as RubricScale[]).filter(s =>
+    allTypes.has(s),
+  )
   const scale =
     allTypes.size > 1
       ? 'Mixed scales'
@@ -421,12 +430,22 @@ export function ProficiencyTrendCard() {
             Preview
           </Badge>
           {points.length > 0 && (
-            <Badge
-              variant="outline"
-              className="ml-auto border-line text-[10px] text-ink-3"
+            <ScoreScaleTooltip
+              lines={[
+                scales.length === 1
+                  ? `Your sessions are scored on the ${scales[0]} scale.`
+                  : 'Your sessions were scored on both scales.',
+                ...scaleLines(scales),
+              ]}
+              className="ml-auto no-underline"
             >
-              {scale}
-            </Badge>
+              <Badge
+                variant="outline"
+                className="border-line text-[10px] text-ink-3"
+              >
+                {scale}
+              </Badge>
+            </ScoreScaleTooltip>
           )}
         </div>
         <p className="text-xs text-ink-3">

@@ -49,6 +49,7 @@ import {
   Eye,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { formatDateOnly, isDateOnlyOverdue } from '@/lib/date-utils'
 import {
   assigneeKindOf,
   isAssignedTo,
@@ -98,6 +99,12 @@ interface GoalsTreeViewProps {
   onDetailOpenChange?: (open: boolean) => void
 }
 
+/** A date-only value's year against the current one (no Date parsing: the
+ * API sends `YYYY-MM-DD…`, and parsing it would shift the day by time zone). */
+function isSameYearAsToday(dateString: string): boolean {
+  return dateString.slice(0, 4) === String(new Date().getFullYear())
+}
+
 interface TreeNodeProps {
   type: 'goal' | 'outcome' | 'sprint'
   data: any
@@ -128,6 +135,14 @@ function TreeNode({
   const hasChildren = !!children
   const indent = level * 16
   const isCompleted = data.status === 'completed'
+
+  // By When on the row: a vision's or outcome's due date, a sprint's end.
+  // These are calendar dates, so they go through the date-only helpers.
+  const dueDate: string | null | undefined =
+    type === 'sprint' ? data.end_date : data.target_date
+  const isClosed = ['completed', 'cancelled', 'abandoned'].includes(data.status)
+  const isOverdue = !!dueDate && !isClosed && isDateOnlyOverdue(dueDate)
+  const dueLabel = type === 'sprint' ? 'Ends' : 'Due'
 
   const getIcon = () => {
     switch (type) {
@@ -216,6 +231,28 @@ function TreeNode({
         >
           {data.title}
         </span>
+
+        {/* By When */}
+        {dueDate && (
+          <span
+            className={cn(
+              'flex-shrink-0 mt-0.5 whitespace-nowrap text-[11px] tabular-nums',
+              isOverdue
+                ? 'text-vermillion font-medium'
+                : isCompleted
+                  ? 'text-ink-4'
+                  : 'text-ink-3',
+            )}
+            title={`${isOverdue ? 'Overdue: ' : ''}${dueLabel} ${formatDateOnly(dueDate)}`}
+            data-testid="tree-node-date"
+            data-overdue={isOverdue}
+          >
+            {formatDateOnly(
+              dueDate,
+              isSameYearAsToday(dueDate) ? 'MMM d' : 'MMM d, yyyy',
+            )}
+          </span>
+        )}
 
         {/* Status Indicator (Green dot for active) */}
         {data.status === 'active' && (
@@ -414,8 +451,9 @@ export function GoalsTreeView({
           ),
         )
       } else if (selectedNodeType === 'sprint') {
-        // Show commitments for this sprint (via outcomes ONLY)
-        // Get all outcomes that are linked to this sprint (check sprint_ids array)
+        // Show commitments for this sprint: through one of its outcomes, or
+        // linked to the sprint itself (the sprint chips on the create and
+        // detail panels save `linked_sprint_ids`, with no outcome involved).
         const sprintTargetIds = clientTargets
           .filter((t: any) => t.sprint_ids?.includes(selectedNodeId))
           .map((t: any) => t.id)
@@ -424,7 +462,8 @@ export function GoalsTreeView({
           const linkedViaOutcome = c.target_links?.some((link: any) =>
             sprintTargetIds.includes(link.target_id),
           )
-          return linkedViaOutcome
+          const linkedDirectly = c.linked_sprint_ids?.includes(selectedNodeId)
+          return linkedViaOutcome || linkedDirectly
         })
       }
     }
@@ -545,14 +584,19 @@ export function GoalsTreeView({
         c.target_links?.some((link: any) => link.target_id === id),
       )
     }
-    // goal / sprint: via their linked outcomes (exclude unlinked/orphan commitments)
+    // goal / sprint: via their linked outcomes (exclude unlinked/orphan
+    // commitments); a sprint also owns the commitments linked straight to it.
     const outcomeIds = clientTargets
       .filter((t: any) =>
         type === 'goal' ? t.goal_ids?.includes(id) : t.sprint_ids?.includes(id),
       )
       .map((t: any) => t.id)
-    return allCommitments.filter((c: any) =>
-      c.target_links?.some((link: any) => outcomeIds.includes(link.target_id)),
+    return allCommitments.filter(
+      (c: any) =>
+        c.target_links?.some((link: any) =>
+          outcomeIds.includes(link.target_id),
+        ) ||
+        (type === 'sprint' && c.linked_sprint_ids?.includes(id)),
     )
   }
 
@@ -617,31 +661,6 @@ export function GoalsTreeView({
         <Skeleton className="h-96" />
         <Skeleton className="h-96 lg:col-span-2" />
       </div>
-    )
-  }
-
-  // Empty state
-  if (goals.length === 0) {
-    return (
-      <Card className="border-line ">
-        <CardContent className="p-12 text-center">
-          <div className="max-w-md mx-auto">
-            <div className="h-16 w-16 rounded-full bg-surface-3 flex items-center justify-center mx-auto mb-4">
-              <Target className="h-8 w-8 text-ink-3 " />
-            </div>
-            <h3 className="text-lg font-semibold text-ink mb-2">
-              No Vision Yet
-            </h3>
-            <p className="text-sm text-ink-3 mb-6">
-              Create your first vision to get started with the tree view.
-            </p>
-            <Button onClick={onCreateNew} size="lg">
-              <Plus className="h-4 w-4 mr-2" />
-              Create Your First Vision
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
     )
   }
 
@@ -752,6 +771,31 @@ export function GoalsTreeView({
                       )}
                     </div>
                   </div>
+                  {/* No vision yet: say so here and keep the board usable, so a
+                      commitment can be captured in the first session. */}
+                  {goals.length === 0 && (
+                    <div
+                      className="mx-2 rounded-lg border border-dashed border-line p-3"
+                      data-testid="board-no-vision"
+                    >
+                      <p className="text-sm font-medium text-ink">
+                        No vision yet
+                      </p>
+                      <p className="mt-0.5 text-xs text-ink-3">
+                        Commitments don&apos;t need one. Add a vision whenever
+                        it&apos;s ready.
+                      </p>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="mt-2.5 h-7 text-xs"
+                        onClick={onCreateGoal ?? onCreateNew}
+                      >
+                        <Plus className="h-3.5 w-3.5 mr-1" />
+                        Create a vision
+                      </Button>
+                    </div>
+                  )}
                   <div className="space-y-1">
                     {visibleGoals.map((goal: any) => {
                       const goalOutcomes = visibleTargets.filter((t: any) =>
@@ -1370,6 +1414,13 @@ export function GoalsTreeView({
           highlightCommentId={highlightCommentId}
           linkedOutcomes={clientTargets.filter((t: any) =>
             (t.goal_ids || []).includes(detailNode.data.id),
+          )}
+          linkedSprints={allSprints.filter((s: any) =>
+            clientTargets.some(
+              (t: any) =>
+                (t.goal_ids || []).includes(detailNode.data.id) &&
+                (t.sprint_ids || []).includes(s.id),
+            ),
           )}
           commitments={getCommitmentsForNode(detailNode.data.id, 'goal')}
           onCommitmentClick={
